@@ -280,6 +280,7 @@ async function showItem(id, back) {
       <div aria-live="polite"><b>${esc(tidy(num(i.qty)))}</b>${unit(i)}</div><button data-act="step" data-id="${esc(id)}" data-by="1" aria-label="One more">+</button></div>
       <label class="check"><input type="checkbox" data-change="low" data-id="${esc(id)}"${i.low ? ' checked' : ''}>Running low (adds it to Shopping)</label></div>
     ${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    ${safeLink(i.link) ? `<a class="btn quiet wide" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open on ${esc(siteName(i.link))}</a>` : ''}
     ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}
     ${tried.length ? `<h2>Glaze tests</h2><ul class="list">${tried.map(testRow).join('')}</ul>` : ''}`, back);
   showItem.back = back;
@@ -301,10 +302,11 @@ function applyWhen(form) {
   form.querySelectorAll('[data-when]').forEach(el => { el.hidden = form.elements[el.dataset.when].value !== el.dataset.is; });
 }
 
-function itemForm(cat, i, back) {
+function itemForm(cat, i, back, note) {
   const c = CATALOG[cat], isNew = !i.id;
   formPhoto = undefined; formCtx = { cat, id: i.id, back };
   openSheet(`${bar(isNew ? 'Add ' + c.label.toLowerCase() : 'Edit', '<button form="itemForm" type="submit">Save</button>', isNew ? 'Back' : 'Cancel')}
+    ${note || (isNew ? importBox(cat) : '')}
     <form id="itemForm" data-form="item" novalidate>
       <label class="f"><span>Name</span><input name="name" value="${esc(i.name)}" maxlength="200" autocomplete="off"></label>
       ${photoField(i)}
@@ -315,6 +317,7 @@ function itemForm(cat, i, back) {
       <div class="f"><span id="colorLabel">Color</span><div class="color"><input type="color" name="hex" class="${i.hex ? '' : 'unset'}" value="${esc(i.hex || '#888888')}" aria-label="Pick a color swatch"><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div></div>
       ${c.fields.map(f => field(f, f.type === 'crafts' && !isNew ? craftsOf(i) : i[f.k] ?? f.def ?? '', cat)).join('')}
       <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" data-list="dl-loc" autocomplete="off"></label>
+      <label class="f"><span>Shop link</span><input name="link" inputmode="url" value="${esc(i.link)}" maxlength="4000" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000">${esc(i.notes)}</textarea></label>
       <label class="check"><input type="checkbox" name="low"${i.low ? ' checked' : ''}>Running low</label>
       ${suggest('dl-brand', data.items.map(x => x.brand))}${suggest('dl-loc', data.items.map(x => x.location))}
@@ -327,7 +330,7 @@ function itemForm(cat, i, back) {
 const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft ? 'Polymer clay' : 'Polymer and ceramic clay' };
-  openSheet(`${bar('What are you adding?')}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
+  openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {
   if (formPhoto === null) store('photos').delete(id);
@@ -340,8 +343,10 @@ async function saveItem(form, more) {
   if (!name) { toast('Give it a name first.'); el.name.focus(); return; }
   const bad = [...form.querySelectorAll('input[type=number]')].find(n => !n.checkValidity());
   if (bad) { toast('Use a number that is zero or more.'); bad.focus(); return; }
+  const link = cleanLink(el.link.value);
+  if (link === null) { toast('That shop link does not look like a web address.'); el.link.focus(); return; }
   const old = id ? item(id) : { id: uid(), added: Date.now() };
-  const next = { id: old.id, added: old.added, cat, name, qty: num(el.qty.value), low: el.low.checked };
+  const next = { id: old.id, added: old.added, cat, name, qty: num(el.qty.value), low: el.low.checked, link };
   for (const k of ['brand', 'colorName', 'location', 'notes']) next[k] = el[k].value.trim();
   next.hex = el.hex.classList.contains('unset') ? '' : el.hex.value;
   for (const f of c.fields) if (f.type === 'crafts') next.crafts = [...form.querySelectorAll('[name=crafts]:checked')].map(x => x.value);
@@ -350,7 +355,7 @@ async function saveItem(form, more) {
   if (!await commit(s => { s('items').put(next); savePhoto(s, next.id); })) return;
   dirty = false;
   if (more) {
-    const like = { ...next, id: undefined, name: '', colorName: '', hex: '', thumb: undefined, notes: '', low: false, qty: 1, code: '', dyeLot: '' };
+    const like = { ...next, id: undefined, name: '', colorName: '', hex: '', thumb: undefined, notes: '', low: false, qty: 1, code: '', dyeLot: '', link: '' };
     itemForm(cat, like, back); toast(`${name} saved`); $('#itemForm').elements.name.focus();
   } else if (id) showItem(id, showItem.back);
   else { dlg.close(); render(); toast(`${name} saved`); }
@@ -535,6 +540,7 @@ const acts = {
   back: leave,
   add: () => ui.cat ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
   newItem: el => itemForm(el.dataset.cat, preset(el.dataset.cat), pickCategory),
+  importKinds, importKind: el => importForm(el.dataset.cat),
   craft: el => { Object.assign(ui, { tab: 'supplies', craft: el.dataset.craft, all: false, cat: '', facet: '', q: '' }); render(); scrollTo(0, 0); },
   theme: el => { meta.set('theme', el.dataset.themeChoice); render(); },
   allSupplies: () => { ui.all = true; render(); scrollTo(0, 0); },
@@ -620,6 +626,8 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, kind = f.dataset.form;
+  const slow = { import: startImport, importPick: pickImport }[kind];
+  if (slow) { if (!busy) Promise.resolve(slow(f)).catch(err => { console.error(err); toast('Something went wrong. Please try again.'); }); return; }
   once(async () => {
     if (kind === 'item') await saveItem(f, e.submitter?.value === 'more');
     if (kind === 'test') await saveTest(f);
