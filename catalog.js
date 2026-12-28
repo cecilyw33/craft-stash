@@ -1,0 +1,111 @@
+'use strict';
+/* What each kind of supply keeps track of. To change the app's fields, edit this file.
+   type: text | number | select | suggest (type anything, with suggestions)
+   when: only show this field if another field has the given value
+   facet: the field offered as a second filter in the Supplies list */
+
+const num = v => Number(v) || 0;
+const tidy = n => String(Math.round(n * 100) / 100);
+const join = (...parts) => parts.filter(Boolean).join(' · ');
+
+const CATALOG = {
+  yarn: {
+    label: 'Yarn', color: '#b8326b', unit: ['skein', 'skeins'], facet: 'weight',
+    fields: [
+      { k: 'material', label: 'Material', type: 'suggest', opts: ['Acrylic', 'Wool', 'Merino', 'Cotton', 'Alpaca', 'Mohair', 'Silk', 'Linen', 'Bamboo', 'Nylon', 'Polyester', 'Chenille', 'Wool blend', 'Cotton blend'] },
+      { k: 'weight', label: 'Yarn weight', type: 'select', opts: ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'] },
+      { k: 'yardage', label: 'Yards per skein', type: 'number' },
+      { k: 'grams', label: 'Grams per skein', type: 'number' },
+      { k: 'dyeLot', label: 'Dye lot', type: 'text' },
+      { k: 'needle', label: 'Hook or needle size', type: 'text' }
+    ],
+    line: i => join(i.material, i.weight, i.yardage && tidy(num(i.yardage) * num(i.qty)) + ' yd'),
+    totals: i => [
+      i.yardage && ['Total yardage', tidy(num(i.yardage) * num(i.qty)) + ' yd'],
+      i.grams && ['Total weight', tidy(num(i.grams) * num(i.qty)) + ' g']
+    ]
+  },
+  paint: {
+    label: 'Paint', color: '#2563c9', unit: ['bottle', 'bottles'], facet: 'finish',
+    fields: [
+      { k: 'medium', label: 'Paint type', type: 'suggest', opts: ['Acrylic', 'Watercolor', 'Gouache', 'Oil', 'Fabric paint', 'Glass paint', 'Chalk paint', 'Enamel', 'Spray paint'] },
+      { k: 'finish', label: 'Finish', type: 'select', opts: ['Matte', 'Satin', 'Gloss', 'Glitter', 'Metallic', 'Pearl', 'Neon', 'Glow in the dark'] },
+      { k: 'size', label: 'Bottle size', type: 'suggest', opts: ['2 oz', '4 oz', '8 oz', '16 oz'] }
+    ],
+    line: i => join(i.medium, i.finish, i.size)
+  },
+  tools: {
+    label: 'Tools', color: '#5b6472', unit: ['tool', 'tools'], facet: 'group',
+    fields: [
+      { k: 'group', label: 'Tool category', type: 'suggest', opts: ['Knitting and crochet', 'Painting', 'Ceramics', 'Beading', 'Stained glass', 'Sewing', 'Cutting', 'Measuring', 'Glue and adhesives', 'General'] },
+      { k: 'size', label: 'Size', type: 'text' }
+    ],
+    line: i => join(i.group, i.size)
+  },
+  glaze: {
+    label: 'Glazes', color: '#0e7c6b', unit: ['jar', 'jars'], facet: 'kind',
+    fields: [
+      { k: 'kind', label: 'Kind', type: 'select', opts: ['Glaze', 'Underglaze'], def: 'Glaze' },
+      { k: 'cone', label: 'Firing cone', type: 'suggest', opts: ['Cone 06', 'Cone 05', 'Cone 04', 'Cone 5', 'Cone 6', 'Cone 10'] },
+      { k: 'finish', label: 'Finish', type: 'select', opts: ['Gloss', 'Satin', 'Matte', 'Celadon', 'Crackle', 'Speckled'], when: ['kind', 'Glaze'] },
+      { k: 'foodSafe', label: 'Dinnerware safe', type: 'select', opts: ['Yes', 'No', 'Check label'], when: ['kind', 'Glaze'] },
+      { k: 'size', label: 'Jar size', type: 'suggest', opts: ['2 oz', '4 oz', '8 oz', '16 oz', 'Pint'] }
+    ],
+    line: i => join(i.kind, i.cone, i.finish)
+  },
+  beads: {
+    label: 'Seed beads', color: '#7a3fc0', unit: ['tube', 'tubes'], facet: 'size',
+    fields: [
+      { k: 'size', label: 'Bead size', type: 'select', opts: ['15/0', '13/0', '11/0', '10/0', '8/0', '6/0', 'Other'] },
+      { k: 'shape', label: 'Shape', type: 'select', opts: ['Round', 'Cylinder (Delica)', 'Bugle', 'Hex', 'Triangle', 'Cube', 'Drop'] },
+      { k: 'finish', label: 'Finish', type: 'suggest', opts: ['Opaque', 'Transparent', 'Matte', 'Silver lined', 'Color lined', 'Metallic', 'AB / rainbow', 'Luster', 'Galvanized'] },
+      { k: 'code', label: 'Color number', type: 'text' },
+      { k: 'grams', label: 'Grams per tube', type: 'number' }
+    ],
+    line: i => join(i.size, i.shape, i.finish, i.code && '#' + String(i.code).replace(/^#/, '')),
+    totals: i => [i.grams && ['Total weight', tidy(num(i.grams) * num(i.qty)) + ' g']]
+  },
+  glass: {
+    label: 'Stained glass', color: '#b45309', unit: ['panel', 'panels'], facet: 'glassType',
+    fields: [
+      { k: 'glassType', label: 'Glass type', type: 'suggest', opts: ['Cathedral', 'Opalescent', 'Wispy', 'Streaky', 'Iridescent', 'Clear textured', 'Mirror', 'Scrap'] },
+      { k: 'texture', label: 'Texture', type: 'suggest', opts: ['Smooth', 'Hammered', 'Ripple', 'Seedy', 'Waterglass', 'Granite'] },
+      { k: 'width', label: 'Width (inches)', type: 'number' },
+      { k: 'height', label: 'Height (inches)', type: 'number' },
+      { k: 'coe', label: 'COE (for fusing)', type: 'suggest', opts: ['90', '96', '104'] }
+    ],
+    line: i => join(i.glassType, i.texture, i.width && i.height && `${i.width} × ${i.height} in`),
+    totals: i => [i.width && i.height && ['Total area', tidy(num(i.width) * num(i.height) * num(i.qty) / 144) + ' sq ft']]
+  },
+  fabric: {
+    label: 'Fabric', color: '#c2410c', unit: ['yard', 'yards'], step: 0.25, facet: 'kind',
+    fields: [
+      { k: 'kind', label: 'Kind', type: 'select', opts: ['Fabric', 'Interfacing'], def: 'Fabric' },
+      { k: 'material', label: 'Material', type: 'suggest', opts: ['Quilting cotton', 'Cotton', 'Linen', 'Flannel', 'Fleece', 'Felt', 'Denim', 'Canvas', 'Jersey knit', 'Satin', 'Tulle', 'Minky', 'Vinyl'], when: ['kind', 'Fabric'] },
+      { k: 'pattern', label: 'Pattern or print', type: 'text', when: ['kind', 'Fabric'] },
+      { k: 'attach', label: 'How it attaches', type: 'select', opts: ['Fusible', 'Sew-in'], when: ['kind', 'Interfacing'] },
+      { k: 'heft', label: 'Interfacing weight', type: 'select', opts: ['Light', 'Medium', 'Heavy', 'Fleece / foam'], when: ['kind', 'Interfacing'] },
+      { k: 'width', label: 'Width (inches)', type: 'number' }
+    ],
+    line: i => join(i.kind === 'Interfacing' ? 'Interfacing' : i.material, i.pattern, i.attach, i.heft, i.width && i.width + ' in wide')
+  },
+  kits: {
+    label: 'Project kits', color: '#3f7d20', unit: ['kit', 'kits'], facet: 'status',
+    fields: [
+      { k: 'craft', label: 'Craft', type: 'suggest', opts: ['Knitting', 'Crochet', 'Cross stitch', 'Embroidery', 'Diamond painting', 'Beading', 'Sewing', 'Painting', 'Stained glass', 'Punch needle'] },
+      { k: 'status', label: 'Status', type: 'select', opts: ['Unopened', 'Started', 'Finished'], def: 'Unopened' },
+      { k: 'missing', label: 'Missing pieces', type: 'text' }
+    ],
+    line: i => join(i.craft, i.status, i.missing && 'Missing: ' + i.missing)
+  },
+  other: {
+    label: 'Other', color: '#8a6d1d', unit: ['item', 'items'], facet: 'group',
+    fields: [
+      { k: 'group', label: 'Type of supply', type: 'text' },
+      { k: 'size', label: 'Size', type: 'text' }
+    ],
+    line: i => join(i.group, i.size)
+  }
+};
+
+const PROJECT_STATUS = ['In progress', 'Planning', 'Paused', 'Finished'];

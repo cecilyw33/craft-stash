@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Craft Stash</title>
+<meta name="description" content="Track craft supplies and projects, stored on your own phone.">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Craft Stash">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="view"></main>
+<nav class="tabs" aria-label="Main">
+  <button data-act="tab" data-tab="supplies">Supplies</button>
+  <button data-act="tab" data-tab="projects">Projects</button>
+  <button data-act="tab" data-tab="shopping">Shopping</button>
+  <button data-act="tab" data-tab="backup">Backup</button>
+</nav>
+<dialog id="dlg"><div id="sheet"></div></dialog>
+<noscript>Craft Stash needs JavaScript turned on.</noscript>
+<script src="catalog.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,486 @@
+'use strict';
+/* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const niceDate = s => s ? new Date(s + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const view = $('#view'), dlg = $('#dlg'), sheet = $('#sheet');
+
+/* ---------- storage ---------- */
+const STORES = ['items', 'projects', 'shop', 'photos'];
+let db;
+const data = { items: [], projects: [], shop: [] };
+
+function openDB() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('craft-stash', 1);
+    r.onupgradeneeded = () => STORES.forEach(s => r.result.createObjectStore(s, { keyPath: 'id' }));
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+const ask = req => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
+// Runs all writes in one transaction, so a failure never leaves half a change behind.
+function write(fn) {
+  return new Promise((ok, no) => {
+    const t = db.transaction(STORES, 'readwrite');
+    t.oncomplete = () => ok();
+    t.onerror = t.onabort = () => no(t.error);
+    fn(name => t.objectStore(name));
+  });
+}
+const readAll = s => ask(db.transaction(s).objectStore(s).getAll());
+async function reload() { for (const s of Object.keys(data)) data[s] = await readAll(s); }
+async function commit(fn) {
+  try { await write(fn); await reload(); return true; }
+  catch (e) {
+    console.error(e);
+    await reload();
+    toast(e && e.name === 'QuotaExceededError' ? 'Your phone is out of storage. That was not saved.' : 'That was not saved. Please try again.');
+    return false;
+  }
+}
+const getPhoto = async id => (await ask(db.transaction('photos').objectStore('photos').get(id)))?.data;
+const item = id => data.items.find(i => i.id === id);
+const project = id => data.projects.find(p => p.id === id);
+
+/* ---------- shared bits ---------- */
+let ui = { tab: 'supplies', cat: '', facet: '', q: '', sort: 'name', lowOnly: false };
+let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
+
+function toast(msg) {
+  $('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  (dlg.open ? dlg : document.body).append(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
+}
+const isLow = i => !!i.low || (num(i.qty) <= 0 && i.cat !== 'kits');
+const unit = (i, n = i.qty) => CATALOG[i.cat].unit[num(n) === 1 ? 0 : 1];
+const swatch = (o, color) => o.thumb
+  ? `<img class="sw" src="${esc(o.thumb)}" alt="">`
+  : `<span class="sw ${o.hex ? '' : 'blank'}" style="--c:${esc(o.hex || color || '#888')}"></span>`;
+const itemMain = i => `${swatch(i, CATALOG[i.cat].color)}<span class="main"><span class="name">${esc(i.name)}</span>
+  <span class="sub" style="display:block">${esc(join(i.brand, i.colorName, CATALOG[i.cat].line(i)))}</span>${isLow(i) ? '<span class="low">Running low</span>' : ''}</span>`;
+const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="${esc(i.id)}">${itemMain(i)}
+  <span class="count">${esc(tidy(num(i.qty)))}<small>${unit(i)}</small></span></button></li>`;
+const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
+  [...new Set(sel ? [...list, sel] : list)].map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
+const matches = (i, q) => {
+  const hay = [CATALOG[i.cat].label, i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+};
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+function hue(i) {
+  if (!i.hex) return 999;
+  const [r, g, b] = [1, 3, 5].map(n => parseInt(i.hex.slice(n, n + 2), 16) / 255);
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  if (d < .08) return 400 + (1 - mx) * 100; // grays after colors, light to dark
+  return ((mx === r ? (g - b) / d + 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) * 60;
+}
+
+function openSheet(html, back) {
+  sheet.innerHTML = html; goBack = back || null; dirty = false;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+const bar = (title, right = '<span></span>', left = 'Close') => `<div class="bar"><button data-act="back">${left}</button><b>${esc(title)}</b>${right}</div>`;
+function leave() {
+  if (dirty && !confirm('Leave without saving your changes?')) return;
+  dirty = false;
+  if (goBack) goBack(); else { dlg.close(); render(); }
+}
+dlg.addEventListener('cancel', e => { e.preventDefault(); leave(); });
+
+/* ---------- tabs ---------- */
+function render() {
+  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  ({ supplies: vSupplies, projects: vProjects, shopping: vShopping, backup: vBackup })[ui.tab]();
+}
+
+function vSupplies() {
+  const chips = Object.entries(CATALOG).map(([k, c]) => [k, c, data.items.filter(i => i.cat === k).length]).filter(x => x[2] || x[0] === ui.cat);
+  const f = ui.cat && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet);
+  const vals = f ? [...new Set(data.items.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
+  if (ui.facet && !vals.includes(ui.facet)) ui.facet = '';
+  view.innerHTML = `<div class="head"><h1>Supplies</h1><button class="btn" data-act="add">Add supply</button></div>
+    ${installNote()}
+    ${data.items.length ? `<input type="search" id="q" placeholder="Search your supplies" aria-label="Search your supplies" value="${esc(ui.q)}" autocomplete="off">
+    <div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${data.items.length}</button>
+    ${chips.map(([k, c, n]) => `<button class="chip" style="--c:${c.color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${c.label} ${n}</button>`).join('')}</div>
+    <div class="filters">${vals.length ? `<select id="facet" aria-label="${esc(f.label)}">${options(vals, ui.facet, f.label + ': all')}</select>` : ''}
+      <select id="sort" aria-label="Sort">${[['name', 'Sort: name'], ['new', 'Sort: newest'], ['color', 'Sort: color']].map(([v, l]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
+    <div id="results"></div>`;
+  results();
+}
+function results() {
+  const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim();
+  const list = data.items.filter(i => (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
+  list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
+  $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
+    : data.items.length ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
+    : '<div class="empty"><strong>Your stash is empty</strong>Add your first skein, jar or tube to get started.</div>';
+}
+
+function vProjects() {
+  const groups = PROJECT_STATUS.map(s => [s, data.projects.filter(p => p.status === s).sort((a, b) => b.added - a.added)]).filter(g => g[1].length);
+  view.innerHTML = `<div class="head"><h1>Projects</h1><button class="btn" data-act="newProject">New project</button></div>
+    ${groups.map(([s, ps]) => `<h2>${s}</h2><ul class="list">${ps.map(p => {
+      const d = p.steps.filter(x => x.done).length;
+      return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#0b6b5d')}<span class="main"><span class="name">${esc(p.name)}</span>
+        <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span></span></button></li>`;
+    }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
+}
+
+function vShopping() {
+  const low = data.items.filter(isLow).sort(byName);
+  view.innerHTML = `<div class="head"><h1>Shopping</h1></div>
+    <form data-form="shop" class="addline" style="margin:0"><input name="name" placeholder="Something to buy" aria-label="Something to buy" required maxlength="200"><button class="btn">Add</button></form>
+    ${data.shop.length ? `<h2>To buy</h2><ul class="list">${data.shop.map(s => `<li class="row"><label class="check main"><input type="checkbox" data-change="shopDone" data-id="${esc(s.id)}"${s.done ? ' checked' : ''}><span class="${s.done ? 'done' : ''}">${esc(s.name)}</span></label></li>`).join('')}</ul>
+    ${data.shop.some(s => s.done) ? '<button class="btn quiet wide" data-act="clearShop">Clear checked items</button>' : ''}` : ''}
+    <h2>Running low</h2>
+    ${low.length ? `<ul class="list">${low.map(i => `<li class="row">${itemMain(i)}<button class="btn quiet small" data-act="restock" data-id="${esc(i.id)}">Restock</button></li>`).join('')}</ul>`
+      : '<p class="soft">Supplies you mark as running low, or that reach zero, show up here.</p>'}`;
+}
+
+const meta = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } } };
+function vBackup() {
+  const last = meta.get('lastBackup');
+  view.innerHTML = `<div class="head"><h1>Backup</h1></div>
+    <div class="note"><p><b>${last ? 'Last backup: ' + esc(niceDate(last)) : 'You have not made a backup yet'}</b></p>
+    <p class="soft">Your ${data.items.length} supplies and ${data.projects.length} projects are stored only on this device. If you delete the app or lose the phone, a backup file is the only way to get them back.</p></div>
+    <button class="btn wide" data-act="backup">Save a backup file</button>
+    <p class="soft">On iPhone, choose Save to Files, then pick iCloud Drive.</p>
+    <h2>Restore</h2>
+    <p class="soft">Open a backup file to bring everything back. It replaces what is in the app now.</p>
+    <div class="photo"><label class="btn quiet">Choose a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>`;
+}
+
+function installNote() {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (standalone || !ios) return '';
+  return `<div class="note warn"><b>Add this to your Home Screen first</b><p>In Safari, tap Share, then Add to Home Screen, and open it from the new icon. Supplies you add here in Safari will not appear in the Home Screen app.</p></div>`;
+}
+
+/* ---------- supply: detail and form ---------- */
+async function showItem(id, back) {
+  const i = item(id);
+  if (!i) return leave();
+  const c = CATALOG[i.cat], used = data.projects.filter(p => p.supplies.some(s => s.itemId === id));
+  const facts = [
+    ['Brand', i.brand], ['Color', i.colorName],
+    ...c.fields.map(f => [f.label, i[f.k]]), ...(c.totals ? c.totals(i) : []),
+    ['Stored in', i.location], ['Notes', i.notes]
+  ].filter(f => f && f[1]);
+  const photo = i.thumb && (await getPhoto(id) || i.thumb);
+  openSheet(`${bar(c.label, `<button data-act="edit" data-id="${esc(id)}">Edit</button>`, back ? 'Back' : 'Close')}
+    ${photo ? `<img class="hero" style="--c:var(--card)" src="${esc(photo)}" alt="Photo of ${esc(i.name)}">` : i.hex ? `<div class="hero flat" style="--c:${esc(i.hex)}"></div>` : ''}
+    <h1>${esc(i.name)}</h1>
+    <div class="note" style="margin-top:14px"><div class="stepper"><button data-act="step" data-id="${esc(id)}" data-by="-1" aria-label="One less">−</button>
+      <div aria-live="polite"><b>${esc(tidy(num(i.qty)))}</b>${unit(i)}</div><button data-act="step" data-id="${esc(id)}" data-by="1" aria-label="One more">+</button></div>
+      <label class="check"><input type="checkbox" data-change="low" data-id="${esc(id)}"${i.low ? ' checked' : ''}>Running low (adds it to Shopping)</label></div>
+    ${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}`, back);
+  showItem.back = back;
+}
+
+const photoField = o => `<div class="photo" id="photoBox">${photoInner(o.thumb)}</div>`;
+const photoInner = thumb => `${thumb ? `<img src="${esc(thumb)}" alt="Current photo">` : ''}<label class="btn quiet">${thumb ? 'Change photo' : 'Add photo'}<input type="file" id="photo" accept="image/*"></label>${thumb ? '<button type="button" class="btn danger" data-act="dropPhoto">Remove</button>' : ''}`;
+const suggest = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].sort().map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
+
+function field(f, v, cat) {
+  const past = data.items.filter(i => i.cat === cat).map(i => i[f.k]);
+  const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
+    : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
+    : `<input name="${f.k}" value="${esc(v)}" maxlength="200" autocomplete="off"${f.type === 'suggest' ? ` list="dl-${f.k}"` : ''}>${f.type === 'suggest' ? suggest('dl-' + f.k, [...f.opts, ...past]) : ''}`;
+  return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when[1])}"` : ''}><span>${f.label}</span>${ctl}</label>`;
+}
+function applyWhen(form) {
+  form.querySelectorAll('[data-when]').forEach(el => { el.hidden = form.elements[el.dataset.when].value !== el.dataset.is; });
+}
+
+function itemForm(cat, i, back) {
+  const c = CATALOG[cat], isNew = !i.id;
+  formPhoto = undefined; formCtx = { cat, id: i.id, back };
+  openSheet(`${bar(isNew ? 'Add ' + c.label.toLowerCase() : 'Edit', '<button form="itemForm" type="submit">Save</button>', isNew ? 'Back' : 'Cancel')}
+    <form id="itemForm" data-form="item" novalidate>
+      <label class="f"><span>Name</span><input name="name" value="${esc(i.name)}" maxlength="200" autocomplete="off"></label>
+      ${photoField(i)}
+      <div class="pair">
+        <label class="f"><span>${c.unit[1][0].toUpperCase() + c.unit[1].slice(1)} you have</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.qty ?? 1)}"></label>
+        <label class="f"><span>Brand</span><input name="brand" value="${esc(i.brand)}" maxlength="200" list="dl-brand" autocomplete="off"></label>
+      </div>
+      <div class="f"><span id="colorLabel">Color</span><div class="color"><input type="color" name="hex" class="${i.hex ? '' : 'unset'}" value="${esc(i.hex || '#888888')}" aria-label="Pick a color swatch"><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div></div>
+      ${c.fields.map(f => field(f, i[f.k] ?? f.def ?? '', cat)).join('')}
+      <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" list="dl-loc" autocomplete="off"></label>
+      <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000">${esc(i.notes)}</textarea></label>
+      <label class="check"><input type="checkbox" name="low"${i.low ? ' checked' : ''}>Running low</label>
+      ${suggest('dl-brand', data.items.map(x => x.brand))}${suggest('dl-loc', data.items.map(x => x.location))}
+      <button class="btn wide" type="submit">Save</button>
+      ${isNew ? '<button class="btn quiet wide" type="submit" value="more">Save and add another like it</button>' : `<button class="btn danger wide" type="button" data-act="deleteItem" data-id="${esc(i.id)}">Delete this supply</button>`}
+    </form>`, back);
+  applyWhen($('#itemForm'));
+}
+function pickCategory() {
+  openSheet(`${bar('What are you adding?')}<div class="cats">${Object.entries(CATALOG).map(([k, c]) => `<button data-act="newItem" data-cat="${k}" style="--c:${c.color}"><i></i>${k === 'fabric' ? 'Fabric and interfacing' : k === 'glaze' ? 'Glazes and underglazes' : c.label}</button>`).join('')}</div>`);
+}
+const savePhoto = (store, id) => {
+  if (formPhoto === null) store('photos').delete(id);
+  else if (formPhoto) store('photos').put({ id, data: formPhoto.full });
+};
+
+async function saveItem(form, more) {
+  const { cat, id, back } = formCtx, c = CATALOG[cat], el = form.elements;
+  const name = el.name.value.trim();
+  if (!name) { toast('Give it a name first.'); el.name.focus(); return; }
+  const bad = [...form.querySelectorAll('input[type=number]')].find(n => !n.checkValidity());
+  if (bad) { toast('Use a number that is zero or more.'); bad.focus(); return; }
+  const old = id ? item(id) : { id: uid(), added: Date.now() };
+  const next = { id: old.id, added: old.added, cat, name, qty: num(el.qty.value), low: el.low.checked };
+  for (const k of ['brand', 'colorName', 'location', 'notes']) next[k] = el[k].value.trim();
+  next.hex = el.hex.classList.contains('unset') ? '' : el.hex.value;
+  for (const f of c.fields) if (!el[f.k].closest('[hidden]')) next[f.k] = el[f.k].value.trim();
+  next.thumb = formPhoto === undefined ? old.thumb : formPhoto?.thumb;
+  if (!await commit(s => { s('items').put(next); savePhoto(s, next.id); })) return;
+  dirty = false;
+  if (more) {
+    const like = { ...next, id: undefined, name: '', colorName: '', hex: '', thumb: undefined, notes: '', low: false, qty: 1, code: '', dyeLot: '' };
+    itemForm(cat, like, back); toast(`${name} saved`); $('#itemForm').elements.name.focus();
+  } else if (id) showItem(id, showItem.back);
+  else { dlg.close(); render(); toast(`${name} saved`); }
+}
+
+/* ---------- projects ---------- */
+async function showProject(id) {
+  const p = project(id);
+  if (!p) return leave();
+  const photo = p.thumb && (await getPhoto(id) || p.thumb);
+  openSheet(`${bar('Project', `<button data-act="editProject" data-id="${esc(id)}">Edit</button>`)}
+    ${photo ? `<img class="hero" style="--c:var(--card)" src="${esc(photo)}" alt="Photo of ${esc(p.name)}">` : ''}
+    <h1>${esc(p.name)}</h1><p class="soft">${esc(join(p.craft, p.started && 'Started ' + niceDate(p.started)))}</p>
+    <label class="f"><span>Status</span><select data-change="projectStatus" data-id="${esc(id)}">${options(PROJECT_STATUS, p.status)}</select></label>
+    ${p.notes ? `<div class="note" style="white-space:pre-wrap">${esc(p.notes)}</div>` : ''}
+    <h2>Steps</h2>
+    ${p.steps.length ? `<ul class="list">${p.steps.map((s, n) => `<li class="row"><label class="check main"><input type="checkbox" data-change="stepDone" data-id="${esc(id)}" data-n="${n}"${s.done ? ' checked' : ''}><span class="${s.done ? 'done' : ''}">${esc(s.text)}</span></label><button class="x" data-act="dropStep" data-id="${esc(id)}" data-n="${n}" aria-label="Remove step">×</button></li>`).join('')}</ul>` : ''}
+    <form data-form="step" data-id="${esc(id)}" class="addline"><input name="text" placeholder="Next step" aria-label="Next step" required maxlength="300" autocomplete="off"><button class="btn quiet">Add</button></form>
+    <h2>Supplies</h2>
+    ${p.supplies.length ? `<ul class="list">${p.supplies.map((s, n) => supplyRow(p, s, n)).join('')}</ul>` : '<p class="soft">Link supplies from your stash. When you use one, its amount is subtracted for you.</p>'}
+    <button class="btn quiet wide" data-act="pickSupply" data-id="${esc(id)}">Add a supply from your stash</button>`);
+}
+function supplyRow(p, s, n) {
+  const i = item(s.itemId), at = `data-id="${esc(p.id)}" data-n="${n}"`;
+  if (!i) return `<li class="supply"><div class="row"><span class="main"><span class="name">${esc(s.name)}</span><span class="sub" style="display:block">No longer in your stash</span></span><button class="x" data-act="dropSupply" ${at} aria-label="Remove supply">×</button></div></li>`;
+  const used = s.taken != null, short = !used && num(s.amount) > num(i.qty);
+  return `<li class="supply"><div class="row">${swatch(i, CATALOG[i.cat].color)}<span class="main"><span class="name">${esc(i.name)}</span>
+    <span class="sub" style="display:block">${esc(tidy(num(i.qty)))} ${unit(i)} in stash</span>${short ? '<span class="low">Not enough in stash</span>' : ''}</span><button class="x" data-act="dropSupply" ${at} aria-label="Remove ${esc(i.name)} from project">×</button></div>
+    <div class="amt">${used ? `<span class="soft">Used ${esc(tidy(s.taken))} ${unit(i, s.taken)}</span><button class="btn quiet small" data-act="untake" ${at}>Put back</button>`
+      : `<input type="number" inputmode="decimal" min="0" step="any" value="${esc(s.amount)}" data-change="amount" ${at} aria-label="Amount needed"><span class="soft">${unit(i, s.amount)} needed</span><button class="btn small" data-act="take" ${at}>Use it</button>`}</div></li>`;
+}
+function projectForm(p, back) {
+  const isNew = !p.id;
+  formPhoto = undefined; formCtx = { id: p.id };
+  openSheet(`${bar(isNew ? 'New project' : 'Edit project', '<button form="projectForm" type="submit">Save</button>', 'Cancel')}
+    <form id="projectForm" data-form="project" novalidate>
+      <label class="f"><span>Name</span><input name="name" value="${esc(p.name)}" maxlength="200" autocomplete="off"></label>
+      ${photoField(p)}
+      <label class="f"><span>Craft</span><input name="craft" value="${esc(p.craft)}" maxlength="200" list="dl-craft" autocomplete="off"></label>
+      ${suggest('dl-craft', ['Knitting', 'Crochet', 'Painting', 'Ceramics', 'Beading', 'Stained glass', 'Sewing', 'Quilting', ...data.projects.map(x => x.craft)])}
+      <div class="pair"><label class="f"><span>Status</span><select name="status">${options(PROJECT_STATUS, p.status || 'In progress')}</select></label>
+      <label class="f"><span>Started</span><input type="date" name="started" value="${esc(isNew ? today() : p.started)}"></label></div>
+      <label class="f"><span>Notes</span><textarea name="notes" maxlength="8000">${esc(p.notes)}</textarea></label>
+      <button class="btn wide" type="submit">Save</button>
+      ${isNew ? '' : `<button class="btn danger wide" type="button" data-act="deleteProject" data-id="${esc(p.id)}">Delete this project</button>`}
+    </form>`, back);
+}
+async function saveProject(form) {
+  const el = form.elements, name = el.name.value.trim();
+  if (!name) { toast('Give it a name first.'); el.name.focus(); return; }
+  const old = formCtx.id ? project(formCtx.id) : { id: uid(), added: Date.now(), steps: [], supplies: [] };
+  const next = { ...old, name, craft: el.craft.value.trim(), status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
+  if (await commit(s => { s('projects').put(next); savePhoto(s, next.id); })) { dirty = false; showProject(next.id); }
+}
+// Change a copy of the project, save it, then redraw in place.
+async function editProjectData(id, fn, alsoItem) {
+  const p = structuredClone(project(id));
+  fn(p);
+  await commit(s => { s('projects').put(p); if (alsoItem) s('items').put(alsoItem); });
+  const y = dlg.scrollTop; await showProject(id); dlg.scrollTop = y;
+}
+function pickSupply(id, q = '') {
+  const have = new Set(project(id).supplies.map(s => s.itemId));
+  const draw = q => data.items.filter(i => !have.has(i.id) && (!q || matches(i, q))).sort(byName).map(i => itemRow(i, 'chooseSupply')).join('');
+  openSheet(`${bar('Choose a supply', undefined, 'Back')}<input type="search" id="pickQ" placeholder="Search your supplies" aria-label="Search your supplies" autocomplete="off"><div id="pickList" style="margin-top:12px"></div>`, () => showProject(id));
+  pickSupply.id = id;
+  pickSupply.draw = v => { const h = draw(v); $('#pickList').innerHTML = h ? `<ul class="list">${h}</ul>` : '<div class="empty"><strong>Nothing to choose</strong>Add it in Supplies first, or try another search.</div>'; };
+  pickSupply.draw(q);
+}
+
+/* ---------- photos ---------- */
+async function readPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const shrink = (max, q) => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', q);
+    };
+    return { full: shrink(1200, .8), thumb: shrink(160, .75) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- backup ---------- */
+async function backup() {
+  // iPhone only opens the share sheet right after a tap. If gathering photos takes too long, a second tap finishes it.
+  if (!readyBackup) {
+    const out = { app: 'craft-stash', version: 1, saved: new Date().toISOString() };
+    for (const s of STORES) out[s] = await readAll(s);
+    readyBackup = new File([JSON.stringify(out)], `craft-stash-backup-${today()}.json`, { type: 'application/json' });
+  }
+  const file = readyBackup;
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); }
+    catch (e) {
+      if (e.name === 'AbortError') { readyBackup = null; return; }
+      toast('Your backup is ready. Tap the button again to save it.'); return;
+    }
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  readyBackup = null; meta.set('lastBackup', today()); render(); toast('Backup file created');
+}
+function checkBackup(b) {
+  const ok = b && b.app === 'craft-stash' && b.version === 1 && STORES.every(s => Array.isArray(b[s]) && b[s].every(r => r && typeof r.id === 'string'))
+    && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)))
+    && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies));
+  if (!ok) throw new Error('not a backup');
+}
+async function restore(file) {
+  let b;
+  try { b = JSON.parse(await file.text()); checkBackup(b); }
+  catch { toast('That is not a Craft Stash backup file. Nothing was changed.'); return; }
+  if (!confirm(`Replace everything in the app with this backup?\n\nIt has ${b.items.length} supplies and ${b.projects.length} projects. The ${data.items.length} supplies and ${data.projects.length} projects in the app now will be removed.`)) return;
+  if (await commit(s => STORES.forEach(n => { s(n).clear(); b[n].forEach(r => s(n).put(r)); }))) { render(); toast('Backup restored'); }
+}
+
+/* ---------- actions ---------- */
+const acts = {
+  tab: el => { ui.tab = el.dataset.tab; readyBackup = null; render(); scrollTo(0, 0); },
+  back: leave,
+  add: () => ui.cat ? itemForm(ui.cat, {}, pickCategory) : pickCategory(),
+  newItem: el => itemForm(el.dataset.cat, {}, pickCategory),
+  cat: el => {
+    const x = $('.chips').scrollLeft;
+    ui.cat = el.dataset.cat; ui.facet = ''; render(); $('.chips').scrollLeft = x;
+  },
+  open: el => showItem(el.dataset.id),
+  edit: el => { const id = el.dataset.id, back = showItem.back; itemForm(item(id).cat, item(id), () => showItem(id, back)); },
+  step: async el => {
+    const i = item(el.dataset.id), by = num(el.dataset.by) * (CATALOG[i.cat].step || 1);
+    await commit(s => s('items').put({ ...i, qty: Math.max(0, Math.round((num(i.qty) + by) * 100) / 100) }));
+    const y = dlg.scrollTop; await showItem(i.id, showItem.back); dlg.scrollTop = y;
+    $(`[data-act=step][data-by="${el.dataset.by}"]`)?.focus({ preventScroll: true });
+  },
+  deleteItem: async el => {
+    const i = item(el.dataset.id);
+    if (!confirm(`Delete ${i.name}? This can't be undone.`)) return;
+    if (await commit(s => { s('items').delete(i.id); s('photos').delete(i.id); })) { dlg.close(); render(); toast(`${i.name} deleted`); }
+  },
+  dropPhoto: () => { formPhoto = null; dirty = true; $('#photoBox').innerHTML = photoInner(); },
+  restock: async el => {
+    const i = item(el.dataset.id), v = prompt(`How many ${CATALOG[i.cat].unit[1]} of ${i.name} did you buy?`, '1');
+    if (v === null) return;
+    const n = Number(v);
+    if (!(n > 0 && isFinite(n))) { toast('Enter a number greater than zero.'); return; }
+    if (await commit(s => s('items').put({ ...i, qty: Math.round((num(i.qty) + n) * 100) / 100, low: false }))) { render(); toast(`${i.name} restocked`); }
+  },
+  clearShop: async () => { await commit(s => data.shop.filter(x => x.done).forEach(x => s('shop').delete(x.id))); render(); },
+  newProject: () => projectForm({}),
+  openProject: el => showProject(el.dataset.id),
+  editProject: el => projectForm(project(el.dataset.id), () => showProject(el.dataset.id)),
+  deleteProject: async el => {
+    const p = project(el.dataset.id);
+    if (!confirm(`Delete ${p.name}? This can't be undone. Supplies you already used will stay subtracted from your stash.`)) return;
+    if (await commit(s => { s('projects').delete(p.id); s('photos').delete(p.id); })) { dlg.close(); render(); toast(`${p.name} deleted`); }
+  },
+  dropStep: el => editProjectData(el.dataset.id, p => p.steps.splice(el.dataset.n, 1)),
+  dropSupply: el => editProjectData(el.dataset.id, p => p.supplies.splice(el.dataset.n, 1)),
+  pickSupply: el => pickSupply(el.dataset.id),
+  chooseSupply: el => { const i = item(el.dataset.id); editProjectData(pickSupply.id, p => p.supplies.push({ itemId: i.id, name: i.name, amount: 1, taken: null })); },
+  take: el => {
+    const s = project(el.dataset.id).supplies[el.dataset.n], i = item(s.itemId), n = Math.min(num(s.amount), num(i.qty));
+    if (n <= 0) { toast(num(i.qty) <= 0 ? 'There is none left in your stash.' : 'Enter how much you need first.'); return; }
+    return editProjectData(el.dataset.id, p => { p.supplies[el.dataset.n].taken = n; }, { ...i, qty: Math.round((num(i.qty) - n) * 100) / 100 });
+  },
+  untake: el => {
+    const s = project(el.dataset.id).supplies[el.dataset.n], i = item(s.itemId);
+    return editProjectData(el.dataset.id, p => { p.supplies[el.dataset.n].taken = null; }, { ...i, qty: Math.round((num(i.qty) + num(s.taken)) * 100) / 100 });
+  },
+  backup
+};
+let busy = false; // ignore double taps while a save is finishing
+async function once(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { console.error(e); toast('Something went wrong. Please try again.'); } finally { busy = false; } }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el) once(() => acts[el.dataset.act](el));
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, kind = f.dataset.form;
+  once(async () => {
+    if (kind === 'item') await saveItem(f, e.submitter?.value === 'more');
+    if (kind === 'project') await saveProject(f);
+    if (kind === 'shop') {
+      const name = f.elements.name.value.trim(); if (!name) return;
+      await commit(s => s('shop').put({ id: uid(), name, done: false })); render(); $('[data-form=shop] input').focus();
+    }
+    if (kind === 'step') {
+      const text = f.elements.text.value.trim(); if (!text) return;
+      await editProjectData(f.dataset.id, p => p.steps.push({ text, done: false })); $('[data-form=step] input').focus({ preventScroll: true });
+    }
+  });
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { ui.q = t.value; results(); }
+  if (t.id === 'pickQ') pickSupply.draw(t.value.trim());
+  if (t.type === 'color') t.classList.remove('unset');
+  if (t.closest('#itemForm, #projectForm')) dirty = true;
+});
+document.addEventListener('change', async e => {
+  const t = e.target, { id, n } = t.dataset;
+  if (t.id === 'facet') { ui.facet = t.value; results(); }
+  if (t.id === 'sort') { ui.sort = t.value; results(); }
+  if (t.closest('#itemForm')) applyWhen($('#itemForm'));
+  if (t.id === 'photo' && t.files[0]) {
+    try { formPhoto = await readPhoto(t.files[0]); dirty = true; $('#photoBox').innerHTML = photoInner(formPhoto.thumb); }
+    catch { toast('That photo could not be opened. Try another one.'); }
+  }
+  if (t.id === 'restore' && t.files[0]) { await restore(t.files[0]); t.value = ''; }
+  switch (t.dataset.change) {
+    case 'low': await commit(s => s('items').put({ ...item(id), low: t.checked })); break;
+    case 'shopDone': await commit(s => s('shop').put({ ...data.shop.find(x => x.id === id), done: t.checked })); render(); break;
+    case 'projectStatus': await editProjectData(id, p => { p.status = t.value; }); break;
+    case 'stepDone': await editProjectData(id, p => { p.steps[n].done = t.checked; }); break;
+    case 'amount': await editProjectData(id, p => { p.supplies[n].amount = Math.max(0, num(t.value)); }); break;
+  }
+});
+
+/* ---------- start ---------- */
+(async () => {
+  try { db = await openDB(); await reload(); render(); }
+  catch (e) {
+    console.error(e);
+    view.innerHTML = '<div class="empty"><strong>Craft Stash could not open its storage</strong>If you are in a private browsing window, open it in a regular one.</div>';
+    return;
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+})();
