@@ -112,7 +112,7 @@ function vSupplies() {
   if (!vals.includes(ui.facet)) ui.facet = '';
   view.innerHTML = `${home ? '' : `<div class="crumbs"><button class="up" data-act="craft" data-craft="">‹ All crafts</button>${ui.craft === 'Ceramics' ? '<button class="up" data-act="tab" data-tab="tests">Glaze log ›</button>' : ''}</div>`}
     <div class="head"><h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
-    ${installNote()}
+    ${installNote()}${home ? backupNote() : ''}
     ${pool.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">` : ''}
     ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => craftOf(i) === k).length}</span></button>`).join('')}
       ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
@@ -242,6 +242,16 @@ function vSettings() {
     <h2>Restore</h2>
     <p class="soft">Open a backup file to bring everything back. It replaces what is in the app now.</p>
     <div class="photo"><label class="btn quiet">Choose a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>`;
+}
+
+// A nudge when it has been a month since the last backup, or a week of use without one.
+function backupNote() {
+  if (data.items.length + data.projects.length + data.tests.length < 5 || Date.now() < num(meta.get('backupSnooze'))) return '';
+  const last = meta.get('lastBackup'), first = Math.min(...[...data.items, ...data.projects, ...data.tests].map(x => x.added || Date.now()));
+  const days = (Date.now() - (last ? new Date(last + 'T12:00').getTime() : first)) / 864e5;
+  if (days < (last ? 30 : 7)) return '';
+  return `<div class="note warn"><b>${last ? 'Time for a new backup' : 'Make your first backup'}</b><p>${last ? `Your last one was ${esc(niceDate(last))}. ` : ''}Your stash is only on this device until you save a copy.</p>
+    <div class="linkkeys"><button class="btn small" data-act="tab" data-tab="settings">Back up</button><button class="btn quiet small" data-act="snooze">Remind me later</button></div></div>`;
 }
 
 function installNote() {
@@ -379,13 +389,23 @@ function countRow(id, by) {
   write(s => s('projects').put(p)).catch(e => { console.error(e); toast('Your row count was not saved. Please try again.'); });
 }
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
+// Accepts "ravelry.com/..." or a full address. Returns null if it isn't a web address.
+function cleanLink(text) {
+  let u = text.trim();
+  if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+  return safeLink(u) && !/\s/.test(u) && URL.canParse(u) && new URL(u).hostname.includes('.') ? u : null;
+}
+const siteName = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'the web'; } };
 function patternHTML(p) {
   const pages = p.pattern || [], link = safeLink(p.link);
   return `<h2>Pattern</h2>
     ${pages.length ? `<div class="pages">${pages.map((g, n) => `<button data-act="openPage" data-id="${esc(p.id)}" data-n="${n}"><img src="${esc(g.thumb)}" alt="Pattern page ${n + 1}"></button>`).join('')}</div>` : ''}
-    ${link ? `<a class="btn quiet" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open pattern link</a><p class="soft">The link needs a connection. Pattern photos don't.</p>` : ''}
+    ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open pattern on ${esc(siteName(link))}</a>
+    <div class="linkkeys"><button class="btn quiet small" data-act="changeLink">Change link</button><button class="btn danger small" data-act="dropLink" data-id="${esc(p.id)}">Remove link</button></div>` : ''}
+    <form data-form="link" data-id="${esc(p.id)}" class="addline" style="margin-bottom:10px" novalidate${link ? ' hidden' : ''}><input name="link" inputmode="url" value="${esc(link)}" maxlength="2000" placeholder="Paste a pattern link" aria-label="Pattern link" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button class="btn quiet">Save</button></form>
     <div class="photo"><label class="btn quiet">Add pattern photos<input type="file" accept="image/*" multiple data-change="pages" data-id="${esc(p.id)}"></label></div>
-    ${link ? '' : '<p class="soft">To add a web link, tap Edit.</p>'}`;
+    <p class="soft">Links need a connection. Pattern photos work offline.</p>`;
 }
 async function showPage(id, n) {
   const g = project(id).pattern[n], src = await getPhoto(g.id) || g.thumb;
@@ -432,9 +452,8 @@ function projectForm(p, back) {
 async function saveProject(form) {
   const el = form.elements, name = el.name.value.trim();
   if (!name) { toast('Give it a name first.'); el.name.focus(); return; }
-  let link = el.link.value.trim();
-  if (link && !/^[a-z][a-z0-9+.-]*:/i.test(link)) link = 'https://' + link;
-  if (link && !(safeLink(link) && URL.canParse(link))) { toast('That link does not look like a web address.'); el.link.focus(); return; }
+  const link = cleanLink(el.link.value);
+  if (link === null) { toast('That link does not look like a web address.'); el.link.focus(); return; }
   const old = formCtx.id ? project(formCtx.id) : { id: uid(), added: Date.now(), steps: [], supplies: [] };
   const next = { ...old, name, link, craft: el.craft.value.trim(), status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
   if (await commit(s => { s('projects').put(next); savePhoto(s, next.id); })) { dirty = false; showProject(next.id); }
@@ -561,6 +580,9 @@ const acts = {
   },
   addLayer: () => { $('#layers').insertAdjacentHTML('beforeend', layerRow({ name: '', coats: 1 })); dirty = true; $('#layers .layer:last-child input').focus(); },
   dropLayer: el => { el.closest('.layer').remove(); dirty = true; },
+  changeLink: () => { const f = $('[data-form=link]'); f.hidden = false; f.elements.link.focus(); f.elements.link.select(); },
+  dropLink: el => { if (confirm('Remove this pattern link?')) return editProjectData(el.dataset.id, p => { p.link = ''; }); },
+  snooze: () => { meta.set('backupSnooze', String(Date.now() + 7 * 864e5)); render(); },
   addCounter: el => editProjectData(el.dataset.id, p => { p.counter = { n: 0, goal: '' }; }),
   resetRows: el => { if (confirm('Set the row count back to 0?')) return editProjectData(el.dataset.id, p => { p.counter = { goal: '', ...p.counter, n: 0 }; }); },
   openPage: el => showPage(el.dataset.id, el.dataset.n),
@@ -603,6 +625,11 @@ document.addEventListener('submit', e => {
     if (kind === 'shop') {
       const name = f.elements.name.value.trim(); if (!name) return;
       await commit(s => s('shop').put({ id: uid(), name, done: false })); render(); $('[data-form=shop] input').focus();
+    }
+    if (kind === 'link') {
+      const link = cleanLink(f.elements.link.value);
+      if (!link) { toast(link === null ? 'That link does not look like a web address.' : 'Paste a link first.'); f.elements.link.focus(); return; }
+      await editProjectData(f.dataset.id, p => { p.link = link; });
     }
     if (kind === 'step') {
       const text = f.elements.text.value.trim(); if (!text) return;

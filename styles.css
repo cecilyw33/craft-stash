@@ -176,6 +176,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; white-space: pre-wra
 .pages img { width: 84px; height: 108px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); display: block; }
 .full { width: 100%; display: block; border-radius: 12px; }
 a.btn { display: block; text-align: center; text-decoration: none; }
+.linkkeys { display: flex; gap: 8px; margin: 10px 0; }
 .layer { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .layer input:first-child { flex: 1; min-width: 0; }
 .layer input[type=number] { width: 72px; flex: none; }
