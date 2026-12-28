@@ -53,6 +53,19 @@ const CATALOG = {
     ],
     line: i => join(i.kind, i.cone, i.finish)
   },
+  clay: {
+    label: 'Clay', color: '#9c5a3c', unit: ['package', 'packages'], facet: 'kind',
+    fields: [
+      { k: 'kind', label: 'Kind', type: 'select', opts: ['Polymer', 'Ceramic'], def: 'Polymer' },
+      { k: 'size', label: 'Package size', type: 'suggest', opts: ['2 oz', '8 oz', '1 lb', '25 lb', '50 lb'] },
+      { k: 'effect', label: 'Effect', type: 'suggest', opts: ['Solid', 'Translucent', 'Metallic', 'Pearl', 'Glitter', 'Glow in the dark', 'Granite', 'Liquid'], when: ['kind', 'Polymer'] },
+      { k: 'bakeTemp', label: 'Oven temperature', type: 'text', when: ['kind', 'Polymer'] },
+      { k: 'bakeTime', label: 'Baking time', type: 'text', when: ['kind', 'Polymer'] },
+      { k: 'body', label: 'Clay body', type: 'suggest', opts: ['Porcelain', 'White stoneware', 'Speckled stoneware', 'Red stoneware', 'Earthenware', 'Raku', 'Air dry'], when: ['kind', 'Ceramic'] },
+      { k: 'cone', label: 'Firing cone', type: 'suggest', opts: ['Cone 06', 'Cone 04', 'Cone 5', 'Cone 6', 'Cone 10'], when: ['kind', 'Ceramic'] }
+    ],
+    line: i => join(i.kind, i.effect, i.body, i.cone, i.size)
+  },
   beads: {
     label: 'Seed beads', color: '#7a3fc0', unit: ['tube', 'tubes'], facet: 'size',
     fields: [
@@ -89,6 +102,17 @@ const CATALOG = {
     ],
     line: i => join(i.kind === 'Interfacing' ? 'Interfacing' : i.material, i.pattern, i.attach, i.heft, i.width && i.width + ' in wide')
   },
+  stamps: {
+    label: 'Stamps', color: '#c0265f', unit: ['set', 'sets'], facet: 'theme',
+    fields: [
+      { k: 'stampType', label: 'Stamp type', type: 'suggest', opts: ['Clear', 'Cling rubber', 'Wood mounted', 'Foam', 'Self-inking', 'Wax seal'] },
+      { k: 'theme', label: 'Theme', type: 'suggest', opts: ['Sentiments', 'Floral', 'Animals', 'Holiday', 'Birthday', 'Alphabet and numbers', 'Backgrounds', 'Borders'] },
+      { k: 'pieces', label: 'Stamps in the set', type: 'number' },
+      { k: 'size', label: 'Size', type: 'text' },
+      { k: 'dies', label: 'Matching dies', type: 'select', opts: ['Yes', 'No'] }
+    ],
+    line: i => join(i.stampType, i.theme, i.pieces && `${i.pieces} in set`, i.dies === 'Yes' && 'Has dies')
+  },
   kits: {
     label: 'Project kits', color: '#3f7d20', unit: ['kit', 'kits'], facet: 'status',
     fields: [
@@ -108,4 +132,5 @@ const CATALOG = {
   }
 };
 
+const TEST_RESULTS = ['Love it', 'It\'s okay', 'Would not repeat'];
 const PROJECT_STATUS = ['In progress', 'Planning', 'Paused', 'Finished'];

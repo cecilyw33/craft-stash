@@ -1,6 +1,6 @@
 # Craft Stash
 
-A small offline web app for tracking craft supplies and projects. Everything you enter is stored on your own device.
+A small offline web app for tracking craft supplies, projects and glaze tests. Everything you enter is stored on your own device.
 
 - `catalog.js`: the supply types and their fields
 - `app.js`: the app

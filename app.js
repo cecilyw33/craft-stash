@@ -9,15 +9,15 @@ const niceDate = s => s ? new Date(s + 'T12:00').toLocaleDateString(undefined, {
 const view = $('#view'), dlg = $('#dlg'), sheet = $('#sheet');
 
 /* ---------- storage ---------- */
-const STORES = ['items', 'projects', 'shop', 'photos'];
+const STORES = ['items', 'projects', 'shop', 'photos', 'tests'];
 let db;
-const data = { items: [], projects: [], shop: [] };
+const data = { items: [], projects: [], shop: [], tests: [] };
 
 function openDB() {
   return new Promise((ok, no) => {
-    const r = indexedDB.open('craft-stash', 1);
-    r.onupgradeneeded = () => STORES.forEach(s => r.result.createObjectStore(s, { keyPath: 'id' }));
-    r.onsuccess = () => ok(r.result);
+    const r = indexedDB.open('craft-stash', 2);
+    r.onupgradeneeded = () => STORES.forEach(s => { if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); });
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); };
     r.onerror = () => no(r.error);
   });
 }
@@ -44,10 +44,11 @@ async function commit(fn) {
 }
 const getPhoto = async id => (await ask(db.transaction('photos').objectStore('photos').get(id)))?.data;
 const item = id => data.items.find(i => i.id === id);
+const test = id => data.tests.find(t => t.id === id);
 const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
-let ui = { tab: 'supplies', cat: '', facet: '', q: '', sort: 'name', lowOnly: false };
+let ui = { tab: 'supplies', cat: '', facet: '', q: '', sort: 'name', testQ: '' };
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
@@ -97,7 +98,7 @@ dlg.addEventListener('cancel', e => { e.preventDefault(); leave(); });
 /* ---------- tabs ---------- */
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  ({ supplies: vSupplies, projects: vProjects, shopping: vShopping, backup: vBackup })[ui.tab]();
+  ({ supplies: vSupplies, projects: vProjects, tests: vTests, shopping: vShopping, backup: vBackup })[ui.tab]();
 }
 
 function vSupplies() {
@@ -134,6 +135,77 @@ function vProjects() {
     }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
 }
 
+/* ---------- glaze log ---------- */
+const glazeLabel = i => i.name + (i.brand ? ` (${i.brand})` : '');
+const layerName = l => { const i = item(l.itemId); return i ? glazeLabel(i) : l.name; };
+const layerText = l => layerName(l) + (num(l.coats) ? ` × ${tidy(num(l.coats))}` : '');
+const testRow = t => `<li><button class="row" data-act="openTest" data-id="${esc(t.id)}">${swatch(t, CATALOG.glaze.color)}<span class="main"><span class="name">${esc(t.name)}</span>
+  <span class="sub" style="display:block">${esc(t.layers.map(layerText).join(' + '))}</span><span class="sub" style="display:block">${esc(join(t.cone, t.clay, t.result))}</span></span></button></li>`;
+function vTests() {
+  view.innerHTML = `<div class="head"><h1>Glaze log</h1><button class="btn" data-act="newTest">Add test</button></div>
+    ${data.tests.length ? `<input type="search" id="testQ" placeholder="Search glazes, clay, cone or result" aria-label="Search your glaze log" value="${esc(ui.testQ)}" autocomplete="off">` : ''}<div id="testList" style="margin-top:12px"></div>`;
+  testResults();
+}
+function testResults() {
+  const words = ui.testQ.trim().toLowerCase().split(/\s+/);
+  const list = data.tests.filter(t => { const hay = [t.name, t.clay, t.cone, t.result, t.notes, ...t.layers.map(layerName)].join(' ').toLowerCase(); return words.every(w => hay.includes(w)); })
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.added - a.added);
+  $('#testList').innerHTML = list.length ? `<ul class="list">${list.map(testRow).join('')}</ul>`
+    : data.tests.length ? '<div class="empty"><strong>Nothing matches</strong>Try a different search.</div>'
+    : '<div class="empty"><strong>No glaze tests yet</strong>Record a test tile with its layers, coats and cone, so you can repeat the ones you love.</div>';
+}
+async function showTest(id, back) {
+  const t = test(id);
+  if (!t) return leave();
+  const photo = t.thumb && (await getPhoto(id) || t.thumb);
+  const facts = [['Result', t.result], ['Cone', t.cone], ['Clay', t.clay], ['Date', niceDate(t.date)], ['Notes', t.notes]].filter(f => f[1]);
+  openSheet(`${bar('Glaze test', `<button data-act="editTest" data-id="${esc(id)}">Edit</button>`, back ? 'Back' : 'Close')}
+    ${photo ? `<img class="hero" style="--c:var(--card)" src="${esc(photo)}" alt="Photo of ${esc(t.name)}">` : ''}
+    <h1>${esc(t.name)}</h1>
+    <h2>Layers, first to last</h2>
+    ${t.layers.length ? `<dl>${t.layers.map((l, n) => `<div><dt>${n + 1}. ${esc(layerName(l))}</dt><dd>${num(l.coats) ? `${esc(tidy(num(l.coats)))} ${num(l.coats) === 1 ? 'coat' : 'coats'}` : ''}</dd></div>`).join('')}</dl>` : '<p class="soft">No layers recorded.</p>'}
+    ${facts.length ? `<h2>Details</h2><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}`, back);
+  showTest.back = back;
+}
+const layerRow = l => `<div class="layer"><input data-layer value="${esc(l.name)}" list="dl-glaze" maxlength="300" placeholder="Glaze name" aria-label="Glaze name" autocomplete="off"><input type="number" inputmode="decimal" min="0" step="any" value="${esc(l.coats)}" aria-label="Coats"><button type="button" class="x" data-act="dropLayer" aria-label="Remove layer">×</button></div>`;
+function testForm(t, back) {
+  const isNew = !t.id;
+  formPhoto = undefined; formCtx = { id: t.id };
+  openSheet(`${bar(isNew ? 'New glaze test' : 'Edit glaze test', '<button form="testForm" type="submit">Save</button>', 'Cancel')}
+    <form id="testForm" data-form="test" novalidate>
+      <label class="f"><span>Name or tile number</span><input name="name" value="${esc(t.name)}" maxlength="200" autocomplete="off"></label>
+      ${photoField(t)}
+      <div class="f"><span>Layers and coats, first to last</span><div id="layers">${(t.layers?.length ? t.layers.map(l => ({ name: layerName(l), coats: l.coats })) : [{ name: '', coats: 3 }]).map(layerRow).join('')}</div>
+      <button type="button" class="btn quiet small" data-act="addLayer">Add a layer</button></div>
+      ${suggest('dl-glaze', data.items.filter(i => i.cat === 'glaze').map(glazeLabel))}
+      <div class="pair"><label class="f"><span>Cone</span><input name="cone" value="${esc(t.cone)}" maxlength="100" list="dl-cone" autocomplete="off"></label>
+      <label class="f"><span>Date</span><input type="date" name="date" value="${esc(isNew ? today() : t.date)}"></label></div>
+      ${suggest('dl-cone', [...CATALOG.glaze.fields.find(f => f.k === 'cone').opts, ...data.tests.map(x => x.cone)])}
+      <label class="f"><span>Clay</span><input name="clay" value="${esc(t.clay)}" maxlength="200" list="dl-clay" autocomplete="off"></label>
+      ${suggest('dl-clay', ['Porcelain', 'White stoneware', 'Speckled stoneware', 'Red stoneware', 'Earthenware', ...data.items.filter(i => i.cat === 'clay' && i.kind === 'Ceramic').map(glazeLabel), ...data.tests.map(x => x.clay)])}
+      <label class="f"><span>How it turned out</span><select name="result">${options(TEST_RESULTS, t.result, 'Not fired yet')}</select></label>
+      <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000" placeholder="Runs, color changes, where it sat in the kiln">${esc(t.notes)}</textarea></label>
+      <button class="btn wide" type="submit">Save</button>
+      ${isNew ? '' : `<button class="btn danger wide" type="button" data-act="deleteTest" data-id="${esc(t.id)}">Delete this test</button>`}
+    </form>`, back);
+}
+async function saveTest(form) {
+  const el = form.elements, glazes = data.items.filter(i => i.cat === 'glaze');
+  const bad = [...form.querySelectorAll('input[type=number]')].find(n => !n.checkValidity());
+  if (bad) { toast('Use a number that is zero or more.'); bad.focus(); return; }
+  const layers = [...form.querySelectorAll('.layer')].map(r => {
+    const [n, c] = r.querySelectorAll('input'), name = n.value.trim(), low = name.toLowerCase();
+    const hit = glazes.find(i => glazeLabel(i).toLowerCase() === low) || glazes.find(i => i.name.toLowerCase() === low);
+    return { name, coats: num(c.value), itemId: hit ? hit.id : null };
+  }).filter(l => l.name);
+  const name = el.name.value.trim() || layers.map(l => l.name).join(' + ').slice(0, 200);
+  if (!name) { toast('Add a name or at least one glaze.'); el.name.focus(); return; }
+  const old = formCtx.id ? test(formCtx.id) : { id: uid(), added: Date.now() };
+  const next = { id: old.id, added: old.added, name, layers, thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
+  for (const k of ['cone', 'date', 'clay', 'result', 'notes']) next[k] = el[k].value.trim();
+  if (await commit(s => { s('tests').put(next); savePhoto(s, next.id); })) { dirty = false; showTest(next.id, formCtx.id ? showTest.back : null); }
+}
+
 function vShopping() {
   const low = data.items.filter(isLow).sort(byName);
   view.innerHTML = `<div class="head"><h1>Shopping</h1></div>
@@ -150,7 +222,7 @@ function vBackup() {
   const last = meta.get('lastBackup');
   view.innerHTML = `<div class="head"><h1>Backup</h1></div>
     <div class="note"><p><b>${last ? 'Last backup: ' + esc(niceDate(last)) : 'You have not made a backup yet'}</b></p>
-    <p class="soft">Your ${data.items.length} supplies and ${data.projects.length} projects are stored only on this device. If you delete the app or lose the phone, a backup file is the only way to get them back.</p></div>
+    <p class="soft">Your ${data.items.length} supplies, ${data.projects.length} projects and ${data.tests.length} glaze tests are stored only on this device. If you delete the app or lose the phone, a backup file is the only way to get them back.</p></div>
     <button class="btn wide" data-act="backup">Save a backup file</button>
     <p class="soft">On iPhone, choose Save to Files, then pick iCloud Drive.</p>
     <h2>Restore</h2>
@@ -169,7 +241,7 @@ function installNote() {
 async function showItem(id, back) {
   const i = item(id);
   if (!i) return leave();
-  const c = CATALOG[i.cat], used = data.projects.filter(p => p.supplies.some(s => s.itemId === id));
+  const c = CATALOG[i.cat], used = data.projects.filter(p => p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
   const facts = [
     ['Brand', i.brand], ['Color', i.colorName],
     ...c.fields.map(f => [f.label, i[f.k]]), ...(c.totals ? c.totals(i) : []),
@@ -183,7 +255,8 @@ async function showItem(id, back) {
       <div aria-live="polite"><b>${esc(tidy(num(i.qty)))}</b>${unit(i)}</div><button data-act="step" data-id="${esc(id)}" data-by="1" aria-label="One more">+</button></div>
       <label class="check"><input type="checkbox" data-change="low" data-id="${esc(id)}"${i.low ? ' checked' : ''}>Running low (adds it to Shopping)</label></div>
     ${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-    ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}`, back);
+    ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}
+    ${tried.length ? `<h2>Glaze tests</h2><ul class="list">${tried.map(testRow).join('')}</ul>` : ''}`, back);
   showItem.back = back;
 }
 
@@ -225,7 +298,7 @@ function itemForm(cat, i, back) {
   applyWhen($('#itemForm'));
 }
 function pickCategory() {
-  openSheet(`${bar('What are you adding?')}<div class="cats">${Object.entries(CATALOG).map(([k, c]) => `<button data-act="newItem" data-cat="${k}" style="--c:${c.color}"><i></i>${k === 'fabric' ? 'Fabric and interfacing' : k === 'glaze' ? 'Glazes and underglazes' : c.label}</button>`).join('')}</div>`);
+  openSheet(`${bar('What are you adding?')}<div class="cats">${Object.entries(CATALOG).map(([k, c]) => `<button data-act="newItem" data-cat="${k}" style="--c:${c.color}"><i></i>${k === 'fabric' ? 'Fabric and interfacing' : k === 'glaze' ? 'Glazes and underglazes' : k === 'clay' ? 'Polymer and ceramic clay' : c.label}</button>`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {
   if (formPhoto === null) store('photos').delete(id);
@@ -263,12 +336,55 @@ async function showProject(id) {
     <h1>${esc(p.name)}</h1><p class="soft">${esc(join(p.craft, p.started && 'Started ' + niceDate(p.started)))}</p>
     <label class="f"><span>Status</span><select data-change="projectStatus" data-id="${esc(id)}">${options(PROJECT_STATUS, p.status)}</select></label>
     ${p.notes ? `<div class="note" style="white-space:pre-wrap">${esc(p.notes)}</div>` : ''}
+    ${counterHTML(p)}${patternHTML(p)}
     <h2>Steps</h2>
     ${p.steps.length ? `<ul class="list">${p.steps.map((s, n) => `<li class="row"><label class="check main"><input type="checkbox" data-change="stepDone" data-id="${esc(id)}" data-n="${n}"${s.done ? ' checked' : ''}><span class="${s.done ? 'done' : ''}">${esc(s.text)}</span></label><button class="x" data-act="dropStep" data-id="${esc(id)}" data-n="${n}" aria-label="Remove step">×</button></li>`).join('')}</ul>` : ''}
     <form data-form="step" data-id="${esc(id)}" class="addline"><input name="text" placeholder="Next step" aria-label="Next step" required maxlength="300" autocomplete="off"><button class="btn quiet">Add</button></form>
     <h2>Supplies</h2>
     ${p.supplies.length ? `<ul class="list">${p.supplies.map((s, n) => supplyRow(p, s, n)).join('')}</ul>` : '<p class="soft">Link supplies from your stash. When you use one, its amount is subtracted for you.</p>'}
     <button class="btn quiet wide" data-act="pickSupply" data-id="${esc(id)}">Add a supply from your stash</button>`);
+}
+const usesRows = p => p.counter || /knit|crochet|yarn|loom|weav/i.test(p.craft || '');
+function counterHTML(p) {
+  const at = `data-id="${esc(p.id)}"`;
+  if (!usesRows(p)) return `<button class="btn quiet wide" data-act="addCounter" ${at}>Add a row counter</button>`;
+  const c = p.counter || { n: 0, goal: '' };
+  return `<h2>Row counter</h2><div class="note counter"><div aria-live="polite"><b id="rowN">${esc(c.n)}</b><span class="soft" id="rowGoal">${esc(goalText(c))}</span></div>
+    <div class="keys"><button data-row="-1" ${at} aria-label="Back one row">−</button><button data-row="1" ${at} aria-label="Next row">+</button></div>
+    <div class="goal"><label>Goal<input type="number" inputmode="numeric" min="0" step="1" value="${esc(c.goal)}" data-change="goal" ${at}></label><button class="btn quiet small" data-act="resetRows" ${at}>Start over</button></div></div>`;
+}
+const goalText = c => !num(c.goal) ? 'rows' : c.n >= num(c.goal) ? `Goal of ${c.goal} rows reached` : `of ${c.goal} rows`;
+// Counter taps skip the usual save-and-redraw so quick taps are never missed.
+function countRow(id, by) {
+  const p = project(id);
+  p.counter = { goal: '', ...p.counter, n: Math.max(0, num(p.counter?.n) + by) };
+  $('#rowN').textContent = p.counter.n; $('#rowGoal').textContent = goalText(p.counter);
+  write(s => s('projects').put(p)).catch(e => { console.error(e); toast('Your row count was not saved. Please try again.'); });
+}
+const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
+function patternHTML(p) {
+  const pages = p.pattern || [], link = safeLink(p.link);
+  return `<h2>Pattern</h2>
+    ${pages.length ? `<div class="pages">${pages.map((g, n) => `<button data-act="openPage" data-id="${esc(p.id)}" data-n="${n}"><img src="${esc(g.thumb)}" alt="Pattern page ${n + 1}"></button>`).join('')}</div>` : ''}
+    ${link ? `<a class="btn quiet" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open pattern link</a><p class="soft">The link needs a connection. Pattern photos don't.</p>` : ''}
+    <div class="photo"><label class="btn quiet">Add pattern photos<input type="file" accept="image/*" multiple data-change="pages" data-id="${esc(p.id)}"></label></div>
+    ${link ? '' : '<p class="soft">To add a web link, tap Edit.</p>'}`;
+}
+async function showPage(id, n) {
+  const g = project(id).pattern[n], src = await getPhoto(g.id) || g.thumb;
+  openSheet(`${bar(`Page ${Number(n) + 1}`, undefined, 'Back')}<img class="full" src="${esc(src)}" alt="Pattern page ${Number(n) + 1}">
+    <p class="soft">Pinch to zoom in.</p><button class="btn danger wide" data-act="dropPage" data-id="${esc(id)}" data-n="${n}">Remove this page</button>`, () => showProject(id));
+}
+async function addPages(id, files) {
+  const added = []; let failed = 0;
+  for (const f of files) { try { added.push({ id: `${id}:${uid()}`, ...await readPhoto(f, 2200) }); } catch { failed++; } }
+  if (added.length) {
+    const p = structuredClone(project(id));
+    p.pattern = [...(p.pattern || []), ...added.map(a => ({ id: a.id, thumb: a.thumb }))];
+    if (!await commit(s => { s('projects').put(p); added.forEach(a => s('photos').put({ id: a.id, data: a.full })); })) return;
+    const y = dlg.scrollTop; await showProject(id); dlg.scrollTop = y;
+  }
+  if (failed) toast(failed === 1 ? 'One photo could not be opened.' : `${failed} photos could not be opened.`);
 }
 function supplyRow(p, s, n) {
   const i = item(s.itemId), at = `data-id="${esc(p.id)}" data-n="${n}"`;
@@ -290,6 +406,7 @@ function projectForm(p, back) {
       ${suggest('dl-craft', ['Knitting', 'Crochet', 'Painting', 'Ceramics', 'Beading', 'Stained glass', 'Sewing', 'Quilting', ...data.projects.map(x => x.craft)])}
       <div class="pair"><label class="f"><span>Status</span><select name="status">${options(PROJECT_STATUS, p.status || 'In progress')}</select></label>
       <label class="f"><span>Started</span><input type="date" name="started" value="${esc(isNew ? today() : p.started)}"></label></div>
+      <label class="f"><span>Pattern link</span><input name="link" type="url" inputmode="url" value="${esc(p.link)}" maxlength="2000" placeholder="https://" autocapitalize="off" autocomplete="off"></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="8000">${esc(p.notes)}</textarea></label>
       <button class="btn wide" type="submit">Save</button>
       ${isNew ? '' : `<button class="btn danger wide" type="button" data-act="deleteProject" data-id="${esc(p.id)}">Delete this project</button>`}
@@ -298,8 +415,11 @@ function projectForm(p, back) {
 async function saveProject(form) {
   const el = form.elements, name = el.name.value.trim();
   if (!name) { toast('Give it a name first.'); el.name.focus(); return; }
+  let link = el.link.value.trim();
+  if (link && !/^[a-z][a-z0-9+.-]*:/i.test(link)) link = 'https://' + link;
+  if (link && !(safeLink(link) && URL.canParse(link))) { toast('That link does not look like a web address.'); el.link.focus(); return; }
   const old = formCtx.id ? project(formCtx.id) : { id: uid(), added: Date.now(), steps: [], supplies: [] };
-  const next = { ...old, name, craft: el.craft.value.trim(), status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
+  const next = { ...old, name, link, craft: el.craft.value.trim(), status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
   if (await commit(s => { s('projects').put(next); savePhoto(s, next.id); })) { dirty = false; showProject(next.id); }
 }
 // Change a copy of the project, save it, then redraw in place.
@@ -319,7 +439,7 @@ function pickSupply(id, q = '') {
 }
 
 /* ---------- photos ---------- */
-async function readPhoto(file) {
+async function readPhoto(file, size = 1200) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url; await img.decode();
@@ -329,7 +449,7 @@ async function readPhoto(file) {
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
       return cv.toDataURL('image/jpeg', q);
     };
-    return { full: shrink(1200, .8), thumb: shrink(160, .75) };
+    return { full: shrink(size, .8), thumb: shrink(160, .75) };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -356,16 +476,18 @@ async function backup() {
   readyBackup = null; meta.set('lastBackup', today()); render(); toast('Backup file created');
 }
 function checkBackup(b) {
+  if (b && b.tests === undefined) b.tests = []; // backups made before the glaze log
   const ok = b && b.app === 'craft-stash' && b.version === 1 && STORES.every(s => Array.isArray(b[s]) && b[s].every(r => r && typeof r.id === 'string'))
     && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)))
-    && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies));
+    && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies) && (p.pattern === undefined || Array.isArray(p.pattern)))
+    && b.tests.every(t => typeof t.name === 'string' && Array.isArray(t.layers));
   if (!ok) throw new Error('not a backup');
 }
 async function restore(file) {
   let b;
   try { b = JSON.parse(await file.text()); checkBackup(b); }
   catch { toast('That is not a Craft Stash backup file. Nothing was changed.'); return; }
-  if (!confirm(`Replace everything in the app with this backup?\n\nIt has ${b.items.length} supplies and ${b.projects.length} projects. The ${data.items.length} supplies and ${data.projects.length} projects in the app now will be removed.`)) return;
+  if (!confirm(`Replace everything in the app with this backup?\n\nIt has ${b.items.length} supplies and ${b.projects.length} projects, plus ${b.tests.length} glaze tests. The ${data.items.length} supplies, ${data.projects.length} projects and ${data.tests.length} glaze tests in the app now will be removed.`)) return;
   if (await commit(s => STORES.forEach(n => { s(n).clear(); b[n].forEach(r => s(n).put(r)); }))) { render(); toast('Backup restored'); }
 }
 
@@ -407,7 +529,25 @@ const acts = {
   deleteProject: async el => {
     const p = project(el.dataset.id);
     if (!confirm(`Delete ${p.name}? This can't be undone. Supplies you already used will stay subtracted from your stash.`)) return;
-    if (await commit(s => { s('projects').delete(p.id); s('photos').delete(p.id); })) { dlg.close(); render(); toast(`${p.name} deleted`); }
+    if (await commit(s => { s('projects').delete(p.id); s('photos').delete(p.id); (p.pattern || []).forEach(g => s('photos').delete(g.id)); })) { dlg.close(); render(); toast(`${p.name} deleted`); }
+  },
+  newTest: () => testForm({}),
+  openTest: el => { const from = sheet.querySelector('[data-act=step]')?.dataset.id, b = showItem.back; return showTest(el.dataset.id, dlg.open && from ? () => showItem(from, b) : null); },
+  editTest: el => { const id = el.dataset.id, b = showTest.back; testForm(test(id), () => showTest(id, b)); },
+  deleteTest: async el => {
+    const t = test(el.dataset.id);
+    if (!confirm(`Delete ${t.name}? This can't be undone.`)) return;
+    if (await commit(s => { s('tests').delete(t.id); s('photos').delete(t.id); })) { dlg.close(); render(); toast(`${t.name} deleted`); }
+  },
+  addLayer: () => { $('#layers').insertAdjacentHTML('beforeend', layerRow({ name: '', coats: 1 })); dirty = true; $('#layers .layer:last-child input').focus(); },
+  dropLayer: el => { el.closest('.layer').remove(); dirty = true; },
+  addCounter: el => editProjectData(el.dataset.id, p => { p.counter = { n: 0, goal: '' }; }),
+  resetRows: el => { if (confirm('Set the row count back to 0?')) return editProjectData(el.dataset.id, p => { p.counter = { goal: '', ...p.counter, n: 0 }; }); },
+  openPage: el => showPage(el.dataset.id, el.dataset.n),
+  dropPage: async el => {
+    if (!confirm('Remove this pattern page?')) return;
+    const p = structuredClone(project(el.dataset.id)), [g] = p.pattern.splice(el.dataset.n, 1);
+    if (await commit(s => { s('projects').put(p); s('photos').delete(g.id); })) showProject(p.id);
   },
   dropStep: el => editProjectData(el.dataset.id, p => p.steps.splice(el.dataset.n, 1)),
   dropSupply: el => editProjectData(el.dataset.id, p => p.supplies.splice(el.dataset.n, 1)),
@@ -428,6 +568,8 @@ let busy = false; // ignore double taps while a save is finishing
 async function once(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { console.error(e); toast('Something went wrong. Please try again.'); } finally { busy = false; } }
 
 document.addEventListener('click', e => {
+  const row = e.target.closest('[data-row]');
+  if (row) { if (!busy) countRow(row.dataset.id, num(row.dataset.row)); return; }
   const el = e.target.closest('[data-act]');
   if (el) once(() => acts[el.dataset.act](el));
 });
@@ -436,6 +578,7 @@ document.addEventListener('submit', e => {
   const f = e.target, kind = f.dataset.form;
   once(async () => {
     if (kind === 'item') await saveItem(f, e.submitter?.value === 'more');
+    if (kind === 'test') await saveTest(f);
     if (kind === 'project') await saveProject(f);
     if (kind === 'shop') {
       const name = f.elements.name.value.trim(); if (!name) return;
@@ -450,9 +593,10 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { ui.q = t.value; results(); }
+  if (t.id === 'testQ') { ui.testQ = t.value; testResults(); }
   if (t.id === 'pickQ') pickSupply.draw(t.value.trim());
   if (t.type === 'color') t.classList.remove('unset');
-  if (t.closest('#itemForm, #projectForm')) dirty = true;
+  if (t.closest('#itemForm, #projectForm, #testForm')) dirty = true;
 });
 document.addEventListener('change', async e => {
   const t = e.target, { id, n } = t.dataset;
@@ -469,6 +613,8 @@ document.addEventListener('change', async e => {
     case 'shopDone': await commit(s => s('shop').put({ ...data.shop.find(x => x.id === id), done: t.checked })); render(); break;
     case 'projectStatus': await editProjectData(id, p => { p.status = t.value; }); break;
     case 'stepDone': await editProjectData(id, p => { p.steps[n].done = t.checked; }); break;
+    case 'goal': await editProjectData(id, p => { p.counter = { n: 0, ...p.counter, goal: Math.max(0, Math.floor(num(t.value))) || '' }; }); break;
+    case 'pages': await once(() => addPages(id, [...t.files])); break;
     case 'amount': await editProjectData(id, p => { p.supplies[n].amount = Math.max(0, num(t.value)); }); break;
   }
 });

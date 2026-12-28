@@ -45,8 +45,8 @@ p { margin: .5rem 0; }
   padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
 }
 .tabs button {
-  flex: 1; max-width: 160px; min-height: 48px; padding: 0 4px; border-radius: 12px;
-  font-size: .9375rem; font-weight: 600; color: var(--soft);
+  flex: 1; max-width: 160px; min-height: 48px; padding: 0 2px; border-radius: 12px;
+  font-size: .8125rem; font-weight: 600; color: var(--soft);
 }
 .tabs button[aria-current] { color: var(--on-accent); background: var(--accent); }
 
@@ -142,6 +142,23 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; white-space: pre-wra
 .supply .amt input { width: 84px; }
 .supply .amt .soft { flex: 1; }
 .x { min-width: 44px; min-height: 44px; color: var(--soft); font-size: 1.25rem; flex: none; }
+
+.counter { text-align: center; }
+.counter b { display: block; font-size: 3.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.counter .keys { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 10px 0; }
+.counter .keys button { min-height: 76px; border-radius: 16px; font-size: 2rem; font-weight: 700; background: var(--bg); border: 1px solid var(--line); }
+.counter .keys button + button { background: var(--accent); color: var(--on-accent); border: 0; }
+.counter .goal { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.counter .goal label { display: flex; align-items: center; gap: 8px; }
+.counter .goal input { width: 84px; }
+.pages { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.pages button { padding: 0; }
+.pages img { width: 84px; height: 108px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); display: block; }
+.full { width: 100%; display: block; border-radius: 12px; }
+a.btn { display: block; text-align: center; text-decoration: none; }
+.layer { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.layer input:first-child { flex: 1; min-width: 0; }
+.layer input[type=number] { width: 72px; flex: none; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%);
