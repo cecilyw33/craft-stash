@@ -10,15 +10,15 @@ const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 // The big categories. cats: the kinds of supply offered when adding inside that craft.
 const CRAFTS = {
-  'Ceramics': { color: '#1b4838', ink: '#fff', cats: ['glaze', 'clay', 'tools', 'kits'], like: /ceramic|pottery/i },
-  'Fiber arts': { color: '#e34a6f', ink: '#fff', cats: ['yarn', 'tools', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
-  'Sewing': { color: '#f7b2bd', ink: '#1b4838', cats: ['fabric', 'patterns', 'tools', 'kits'], like: /sew|quilt|stitch|embroider/i },
-  'Painting': { color: '#119822', ink: '#fff', cats: ['paint', 'tools', 'kits'], like: /paint/i },
-  'Polymer clay': { color: '#7ac74f', ink: '#1b4838', cats: ['clay', 'tools', 'kits'], like: /polymer/i },
-  'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'kits'], like: /bead/i },
-  'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'kits'], like: /glass/i },
-  'Stamping': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'tools', 'kits'], like: /stamp|card/i },
-  'General': { color: '#119822', ink: '#fff', cats: ['tools', 'kits', 'other'], like: /$^/ }
+  'Ceramics': { color: '#1b4838', ink: '#fff', cats: ['glaze', 'clay', 'tools', 'glue', 'kits'], like: /ceramic|pottery/i },
+  'Fiber arts': { color: '#e34a6f', ink: '#fff', cats: ['yarn', 'tools', 'glue', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
+  'Sewing': { color: '#f7b2bd', ink: '#1b4838', cats: ['fabric', 'patterns', 'tools', 'glue', 'kits'], like: /sew|quilt|stitch|embroider/i },
+  'Painting': { color: '#119822', ink: '#fff', cats: ['paint', 'tools', 'glue', 'kits'], like: /paint/i },
+  'Polymer clay': { color: '#7ac74f', ink: '#1b4838', cats: ['clay', 'tools', 'glue', 'kits'], like: /polymer/i },
+  'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'glue', 'kits'], like: /bead/i },
+  'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'glue', 'kits'], like: /glass/i },
+  'Stamping': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'tools', 'glue', 'kits'], like: /stamp|card/i },
+  'General': { color: '#119822', ink: '#fff', cats: ['tools', 'glue', 'kits', 'other'], like: /$^/ }
 };
 const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Stamping' };
 function craftOf(i) {
@@ -59,10 +59,11 @@ const CATALOG = {
     label: 'Tools', color: '#1b4838', unit: ['tool', 'tools'], facet: 'group',
     fields: [
       { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
-      { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue and adhesives', 'Machines'] },
+      { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue guns', 'Machines'] },
+      { k: 'uses', label: 'What it uses (refills, blades, batteries)', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', 'Rotary blades, 28 mm', 'Rotary blades, 45 mm', 'Rotary blades, 60 mm', 'Craft knife blades, #11', 'AA batteries', 'AAA batteries'] },
       { k: 'size', label: 'Size', type: 'text' }
     ],
-    line: i => join(craftOf(i), i.group, i.size)
+    line: i => join(craftOf(i), i.group, i.size, i.uses && 'Uses ' + i.uses)
   },
   glaze: {
     label: 'Glazes', color: '#119822', unit: ['jar', 'jars'], facet: 'kind',
@@ -146,6 +147,19 @@ const CATALOG = {
       { k: 'dies', label: 'Matching dies', type: 'select', opts: ['Yes', 'No'] }
     ],
     line: i => join(i.stampType, i.theme, i.pieces && `${i.pieces} in set`, i.dies === 'Yes' && 'Has dies')
+  },
+  glue: {
+    label: 'Glue and tape', color: '#7ac74f', unit: ['pack', 'packs'], facet: 'kind',
+    fields: [
+      { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
+      { k: 'kind', label: 'Kind', type: 'select', opts: ['Glue', 'Tape'], def: 'Glue' },
+      { k: 'glueType', label: 'Glue type', type: 'suggest', opts: ['Hot glue sticks', 'White craft glue', 'Tacky glue', 'Fabric glue', 'Super glue', 'Jewelry glue', 'Wood glue', 'Glue stick', 'Spray adhesive', 'Epoxy', 'Decoupage glue'], when: ['kind', 'Glue'] },
+      { k: 'glueSize', label: 'Glue size', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', '2 oz', '4 oz', '8 oz'], when: ['kind', 'Glue'] },
+      { k: 'tapeType', label: 'Tape type', type: 'suggest', opts: ['Washi', 'Double-sided', 'Foam', 'Masking', "Painter's", 'Clear', 'Packing', 'Copper foil', 'Hem tape', 'Floral', 'Duct'], when: ['kind', 'Tape'] },
+      { k: 'tapeWidth', label: 'Tape width', type: 'text', when: ['kind', 'Tape'] },
+      { k: 'worksOn', label: 'Works on', type: 'text' }
+    ],
+    line: i => join(i.glueType || i.tapeType || i.kind, i.glueSize || i.tapeWidth, i.worksOn && 'For ' + i.worksOn)
   },
   kits: {
     label: 'Project kits', color: '#f7b2bd', unit: ['kit', 'kits'], facet: 'status',

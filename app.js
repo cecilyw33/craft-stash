@@ -49,6 +49,7 @@ const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
 let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', q: '', sort: 'name', testQ: '' };
+const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Stamping', 'Other'];
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
@@ -83,7 +84,7 @@ function hue(i) {
 }
 
 function openSheet(html, back) {
-  sheet.innerHTML = html; goBack = back || null; dirty = false;
+  closePicks(); sheet.innerHTML = html; dropEmptyLists(); goBack = back || null; dirty = false;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
 }
@@ -176,7 +177,7 @@ async function showTest(id, back) {
     ${facts.length ? `<h2>Details</h2><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}`, back);
   showTest.back = back;
 }
-const layerRow = l => `<div class="layer"><input data-layer value="${esc(l.name)}" list="dl-glaze" maxlength="300" placeholder="Glaze name" aria-label="Glaze name" autocomplete="off"><input type="number" inputmode="decimal" min="0" step="any" value="${esc(l.coats)}" aria-label="Coats"><button type="button" class="x" data-act="dropLayer" aria-label="Remove layer">×</button></div>`;
+const layerRow = l => `<div class="layer"><input data-layer value="${esc(l.name)}" data-list="dl-glaze" maxlength="300" placeholder="Glaze name" aria-label="Glaze name" autocomplete="off"><input type="number" inputmode="decimal" min="0" step="any" value="${esc(l.coats)}" aria-label="Coats"><button type="button" class="x" data-act="dropLayer" aria-label="Remove layer">×</button></div>`;
 function testForm(t, back) {
   const isNew = !t.id;
   formPhoto = undefined; formCtx = { id: t.id };
@@ -187,10 +188,10 @@ function testForm(t, back) {
       <div class="f"><span>Layers and coats, first to last</span><div id="layers">${(t.layers?.length ? t.layers.map(l => ({ name: layerName(l), coats: l.coats })) : [{ name: '', coats: 3 }]).map(layerRow).join('')}</div>
       <button type="button" class="btn quiet small" data-act="addLayer">Add a layer</button></div>
       ${suggest('dl-glaze', data.items.filter(i => i.cat === 'glaze').map(glazeLabel))}
-      <div class="pair"><label class="f"><span>Cone</span><input name="cone" value="${esc(t.cone)}" maxlength="100" list="dl-cone" autocomplete="off"></label>
+      <div class="pair"><label class="f"><span>Cone</span><input name="cone" value="${esc(t.cone)}" maxlength="100" data-list="dl-cone" autocomplete="off"></label>
       <label class="f"><span>Date</span><input type="date" name="date" value="${esc(isNew ? today() : t.date)}"></label></div>
       ${suggest('dl-cone', [...CATALOG.glaze.fields.find(f => f.k === 'cone').opts, ...data.tests.map(x => x.cone)])}
-      <label class="f"><span>Clay</span><input name="clay" value="${esc(t.clay)}" maxlength="200" list="dl-clay" autocomplete="off"></label>
+      <label class="f"><span>Clay</span><input name="clay" value="${esc(t.clay)}" maxlength="200" data-list="dl-clay" autocomplete="off"></label>
       ${suggest('dl-clay', ['Porcelain', 'White stoneware', 'Speckled stoneware', 'Red stoneware', 'Earthenware', ...data.items.filter(i => i.cat === 'clay' && i.kind === 'Ceramic').map(glazeLabel), ...data.tests.map(x => x.clay)])}
       <label class="f"><span>How it turned out</span><select name="result">${options(TEST_RESULTS, t.result, 'Not fired yet')}</select></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000" placeholder="Runs, color changes, where it sat in the kiln">${esc(t.notes)}</textarea></label>
@@ -292,7 +293,7 @@ function field(f, v, cat) {
   const past = data.items.filter(i => i.cat === cat).map(i => i[f.k]);
   const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
     : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
-    : `<input name="${f.k}" value="${esc(v)}" maxlength="200" autocomplete="off"${f.type === 'suggest' ? ` list="dl-${f.k}"` : ''}>${f.type === 'suggest' ? suggest('dl-' + f.k, [...f.opts, ...past]) : ''}`;
+    : `<input name="${f.k}" value="${esc(v)}" maxlength="200" autocomplete="off"${f.type === 'suggest' ? ` data-list="dl-${f.k}"` : ''}>${f.type === 'suggest' ? suggest('dl-' + f.k, [...f.opts, ...past]) : ''}`;
   return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when[1])}"` : ''}><span>${f.label}</span>${ctl}</label>`;
 }
 function applyWhen(form) {
@@ -308,11 +309,11 @@ function itemForm(cat, i, back) {
       ${photoField(i)}
       <div class="pair">
         <label class="f"><span>${c.unit[1][0].toUpperCase() + c.unit[1].slice(1)} you have</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.qty ?? 1)}"></label>
-        <label class="f"><span>Brand</span><input name="brand" value="${esc(i.brand)}" maxlength="200" list="dl-brand" autocomplete="off"></label>
+        <label class="f"><span>Brand</span><input name="brand" value="${esc(i.brand)}" maxlength="200" data-list="dl-brand" autocomplete="off"></label>
       </div>
       <div class="f"><span id="colorLabel">Color</span><div class="color"><input type="color" name="hex" class="${i.hex ? '' : 'unset'}" value="${esc(i.hex || '#888888')}" aria-label="Pick a color swatch"><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div></div>
       ${c.fields.map(f => field(f, i[f.k] ?? f.def ?? '', cat)).join('')}
-      <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" list="dl-loc" autocomplete="off"></label>
+      <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" data-list="dl-loc" autocomplete="off"></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000">${esc(i.notes)}</textarea></label>
       <label class="check"><input type="checkbox" name="low"${i.low ? ' checked' : ''}>Running low</label>
       ${suggest('dl-brand', data.items.map(x => x.brand))}${suggest('dl-loc', data.items.map(x => x.location))}
@@ -322,7 +323,7 @@ function itemForm(cat, i, back) {
   applyWhen($('#itemForm'));
 }
 // Fill in what we already know when adding from inside a craft.
-const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : ['tools', 'kits', 'other'].includes(cat) ? { craft: ui.craft } : {};
+const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : ['tools', 'glue', 'kits', 'other'].includes(cat) ? { craft: ui.craft } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft ? 'Polymer clay' : 'Polymer and ceramic clay' };
   openSheet(`${bar('What are you adding?')}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
@@ -439,8 +440,7 @@ function projectForm(p, back) {
     <form id="projectForm" data-form="project" novalidate>
       <label class="f"><span>Name</span><input name="name" value="${esc(p.name)}" maxlength="200" autocomplete="off"></label>
       ${photoField(p)}
-      <label class="f"><span>Craft</span><input name="craft" value="${esc(p.craft)}" maxlength="200" list="dl-craft" autocomplete="off"></label>
-      ${suggest('dl-craft', ['Knitting', 'Crochet', 'Painting', 'Ceramics', 'Beading', 'Stained glass', 'Sewing', 'Quilting', ...data.projects.map(x => x.craft)])}
+      <label class="f"><span>Craft</span><select name="craft">${options(PROJECT_CRAFTS, p.craft, 'Choose a craft')}</select></label>
       <div class="pair"><label class="f"><span>Status</span><select name="status">${options(PROJECT_STATUS, p.status || 'In progress')}</select></label>
       <label class="f"><span>Started</span><input type="date" name="started" value="${esc(isNew ? today() : p.started)}"></label></div>
       <label class="f"><span>Pattern link</span><input name="link" type="url" inputmode="url" value="${esc(p.link)}" maxlength="2000" placeholder="https://" autocapitalize="off" autocomplete="off"></label>
@@ -455,7 +455,7 @@ async function saveProject(form) {
   const link = cleanLink(el.link.value);
   if (link === null) { toast('That link does not look like a web address.'); el.link.focus(); return; }
   const old = formCtx.id ? project(formCtx.id) : { id: uid(), added: Date.now(), steps: [], supplies: [] };
-  const next = { ...old, name, link, craft: el.craft.value.trim(), status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
+  const next = { ...old, name, link, craft: el.craft.value, status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
   if (await commit(s => { s('projects').put(next); savePhoto(s, next.id); })) { dirty = false; showProject(next.id); }
 }
 // Change a copy of the project, save it, then redraw in place.
@@ -578,7 +578,7 @@ const acts = {
     if (!confirm(`Delete ${t.name}? This can't be undone.`)) return;
     if (await commit(s => { s('tests').delete(t.id); s('photos').delete(t.id); })) { dlg.close(); render(); toast(`${t.name} deleted`); }
   },
-  addLayer: () => { $('#layers').insertAdjacentHTML('beforeend', layerRow({ name: '', coats: 1 })); dirty = true; $('#layers .layer:last-child input').focus(); },
+  addLayer: () => { $('#layers').insertAdjacentHTML('beforeend', layerRow({ name: '', coats: 1 })); dropEmptyLists(); dirty = true; $('#layers .layer:last-child input').focus(); },
   dropLayer: el => { el.closest('.layer').remove(); dirty = true; },
   changeLink: () => { const f = $('[data-form=link]'); f.hidden = false; f.elements.link.focus(); f.elements.link.select(); },
   dropLink: el => { if (confirm('Remove this pattern link?')) return editProjectData(el.dataset.id, p => { p.link = ''; }); },
@@ -664,6 +664,59 @@ document.addEventListener('change', async e => {
     case 'pages': await once(() => addPages(id, [...t.files])); break;
     case 'amount': await editProjectData(id, p => { p.supplies[n].amount = Math.max(0, num(t.value)); }); break;
   }
+});
+
+/* ---------- suggestion lists ----------
+   Boxes you can type in or pick from. Drawn by the app because browsers show their built-in version unreliably. */
+let picksFor = null;
+function closePicks() {
+  $('.picks')?.remove();
+  picksFor?.setAttribute('aria-expanded', 'false'); picksFor = null;
+}
+// No arrow on a box that has nothing to suggest yet.
+function dropEmptyLists() {
+  sheet.querySelectorAll('input[data-list]').forEach(i => { if (!document.getElementById(i.dataset.list)?.options.length) i.removeAttribute('data-list'); });
+}
+function openPicks(input, all) {
+  closePicks();
+  const every = [...(document.getElementById(input.dataset.list)?.options || [])].map(o => o.value);
+  const q = input.value.trim().toLowerCase();
+  const list = all || !q ? every : every.filter(o => o.toLowerCase().includes(q) && o.toLowerCase() !== q);
+  if (!list.length) return;
+  const box = document.createElement('div');
+  box.className = 'picks'; box.id = 'picks'; box.setAttribute('role', 'listbox');
+  box.innerHTML = list.map((o, n) => `<button type="button" role="option" tabindex="-1" id="pick${n}" aria-selected="false">${esc(o)}</button>`).join('');
+  input.closest('.layer, .f').append(box);
+  input.setAttribute('role', 'combobox'); input.setAttribute('aria-controls', 'picks'); input.setAttribute('aria-expanded', 'true');
+  picksFor = input;
+  box.scrollIntoView({ block: 'nearest' });
+}
+function choosePick(btn) {
+  const input = picksFor;
+  input.value = btn.textContent;
+  input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
+  closePicks();
+}
+document.addEventListener('mousedown', e => { if (e.target.closest('.picks')) e.preventDefault(); }); // keep the box focused
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.picks button');
+  if (btn) { e.preventDefault(); choosePick(btn); return; }
+  if (e.target.matches('input[data-list]')) { if (picksFor !== e.target) openPicks(e.target, true); }
+  else if (picksFor && !e.target.closest('.picks')) closePicks();
+});
+document.addEventListener('input', e => { if (e.isTrusted && e.target.matches('input[data-list]')) openPicks(e.target); });
+document.addEventListener('focusout', e => { if (e.target === picksFor) closePicks(); });
+document.addEventListener('keydown', e => {
+  if (!e.target.matches('input[data-list]')) return;
+  if (!picksFor) { if (e.key === 'ArrowDown') { e.preventDefault(); openPicks(e.target, true); } return; }
+  const btns = [...document.querySelectorAll('.picks button')], at = btns.findIndex(b => b.ariaSelected === 'true');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = (at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + btns.length) % btns.length;
+    btns.forEach((b, k) => b.setAttribute('aria-selected', k === n));
+    btns[n].scrollIntoView({ block: 'nearest' }); picksFor.setAttribute('aria-activedescendant', btns[n].id);
+  } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); choosePick(btns[at]); }
+  else if (e.key === 'Escape') { e.preventDefault(); closePicks(); }
 });
 
 /* ---------- start ---------- */

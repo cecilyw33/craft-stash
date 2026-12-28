@@ -176,6 +176,18 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; white-space: pre-wra
 .pages img { width: 84px; height: 108px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); display: block; }
 .full { width: 100%; display: block; border-radius: 12px; }
 a.btn { display: block; text-align: center; text-decoration: none; }
+.f, .layer { position: relative; }
+input[data-list] {
+  padding-right: 36px; background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 4.5l5 5 5-5' fill='none' stroke='%237f9d90' stroke-width='2'/%3E%3C/svg%3E");
+}
+.picks {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); max-height: 250px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border: 1px solid var(--soft); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+}
+.picks button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; }
+.picks button + button { border-top: 1px solid var(--line); }
+.picks button:hover, .picks button[aria-selected=true] { background: var(--cherry); color: var(--pine); }
 .linkkeys { display: flex; gap: 8px; margin: 10px 0; }
 .layer { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .layer input:first-child { flex: 1; min-width: 0; }
@@ -186,3 +198,5 @@ a.btn { display: block; text-align: center; text-decoration: none; }
   width: max-content; max-width: calc(100% - 32px); z-index: 9; background: var(--ink); color: var(--bg);
   padding: 11px 16px; border-radius: 12px; font-weight: 600;
 }
+
+.crafts[hidden] + #results { margin-top: 12px; }
