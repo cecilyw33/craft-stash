@@ -10,17 +10,17 @@ const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 // The big categories. cats: the kinds of supply offered when adding inside that craft.
 const CRAFTS = {
-  'Yarn': { color: '#b8326b', cats: ['yarn', 'tools', 'kits'], like: /yarn|knit|crochet|weav|loom|punch/i },
-  'Ceramics': { color: '#0e7c6b', cats: ['glaze', 'clay', 'tools', 'kits'], like: /ceramic|pottery/i },
-  'Polymer clay': { color: '#9c5a3c', cats: ['clay', 'tools', 'kits'], like: /polymer/i },
-  'Painting': { color: '#2563c9', cats: ['paint', 'tools', 'kits'], like: /paint/i },
-  'Beading': { color: '#7a3fc0', cats: ['beads', 'tools', 'kits'], like: /bead/i },
-  'Stained glass': { color: '#b45309', cats: ['glass', 'tools', 'kits'], like: /glass/i },
-  'Sewing': { color: '#c2410c', cats: ['fabric', 'tools', 'kits'], like: /sew|quilt|stitch|embroider/i },
-  'Stamping': { color: '#c0265f', cats: ['stamps', 'tools', 'kits'], like: /stamp|card/i },
-  'General': { color: '#5b6472', cats: ['tools', 'kits', 'other'], like: /$^/ }
+  'Ceramics': { color: '#1b4838', ink: '#fff', cats: ['glaze', 'clay', 'tools', 'kits'], like: /ceramic|pottery/i },
+  'Fiber arts': { color: '#e34a6f', ink: '#fff', cats: ['yarn', 'tools', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
+  'Sewing': { color: '#f7b2bd', ink: '#1b4838', cats: ['fabric', 'patterns', 'tools', 'kits'], like: /sew|quilt|stitch|embroider/i },
+  'Painting': { color: '#119822', ink: '#fff', cats: ['paint', 'tools', 'kits'], like: /paint/i },
+  'Polymer clay': { color: '#7ac74f', ink: '#1b4838', cats: ['clay', 'tools', 'kits'], like: /polymer/i },
+  'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'kits'], like: /bead/i },
+  'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'kits'], like: /glass/i },
+  'Stamping': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'tools', 'kits'], like: /stamp|card/i },
+  'General': { color: '#119822', ink: '#fff', cats: ['tools', 'kits', 'other'], like: /$^/ }
 };
-const CAT_CRAFT = { yarn: 'Yarn', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', stamps: 'Stamping' };
+const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Stamping' };
 function craftOf(i) {
   if (CAT_CRAFT[i.cat]) return CAT_CRAFT[i.cat];
   if (i.cat === 'clay') return i.kind === 'Ceramic' ? 'Ceramics' : 'Polymer clay';
@@ -31,7 +31,7 @@ function craftOf(i) {
 
 const CATALOG = {
   yarn: {
-    label: 'Yarn', color: '#b8326b', unit: ['skein', 'skeins'], facet: 'weight',
+    label: 'Yarn', color: '#e34a6f', unit: ['skein', 'skeins'], facet: 'weight',
     fields: [
       { k: 'material', label: 'Material', type: 'suggest', opts: ['Acrylic', 'Wool', 'Merino', 'Cotton', 'Alpaca', 'Mohair', 'Silk', 'Linen', 'Bamboo', 'Nylon', 'Polyester', 'Chenille', 'Wool blend', 'Cotton blend'] },
       { k: 'weight', label: 'Yarn weight', type: 'select', opts: ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'] },
@@ -47,7 +47,7 @@ const CATALOG = {
     ]
   },
   paint: {
-    label: 'Paint', color: '#2563c9', unit: ['bottle', 'bottles'], facet: 'finish',
+    label: 'Paint', color: '#119822', unit: ['bottle', 'bottles'], facet: 'finish',
     fields: [
       { k: 'medium', label: 'Paint type', type: 'suggest', opts: ['Acrylic', 'Watercolor', 'Gouache', 'Oil', 'Fabric paint', 'Glass paint', 'Chalk paint', 'Enamel', 'Spray paint'] },
       { k: 'finish', label: 'Finish', type: 'select', opts: ['Matte', 'Satin', 'Gloss', 'Glitter', 'Metallic', 'Pearl', 'Neon', 'Glow in the dark'] },
@@ -56,7 +56,7 @@ const CATALOG = {
     line: i => join(i.medium, i.finish, i.size)
   },
   tools: {
-    label: 'Tools', color: '#5b6472', unit: ['tool', 'tools'], facet: 'group',
+    label: 'Tools', color: '#1b4838', unit: ['tool', 'tools'], facet: 'group',
     fields: [
       { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
       { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue and adhesives', 'Machines'] },
@@ -65,7 +65,7 @@ const CATALOG = {
     line: i => join(craftOf(i), i.group, i.size)
   },
   glaze: {
-    label: 'Glazes', color: '#0e7c6b', unit: ['jar', 'jars'], facet: 'kind',
+    label: 'Glazes', color: '#119822', unit: ['jar', 'jars'], facet: 'kind',
     fields: [
       { k: 'kind', label: 'Kind', type: 'select', opts: ['Glaze', 'Underglaze'], def: 'Glaze' },
       { k: 'cone', label: 'Firing cone', type: 'suggest', opts: ['Cone 06', 'Cone 05', 'Cone 04', 'Cone 5', 'Cone 6', 'Cone 10'] },
@@ -76,7 +76,7 @@ const CATALOG = {
     line: i => join(i.kind, i.cone, i.finish)
   },
   clay: {
-    label: 'Clay', color: '#9c5a3c', unit: ['package', 'packages'], facet: 'kind',
+    label: 'Clay', color: '#7ac74f', unit: ['package', 'packages'], facet: 'kind',
     fields: [
       { k: 'kind', label: 'Kind', type: 'select', opts: ['Polymer', 'Ceramic'], def: 'Polymer' },
       { k: 'size', label: 'Package size', type: 'suggest', opts: ['2 oz', '8 oz', '1 lb', '25 lb', '50 lb'] },
@@ -89,7 +89,7 @@ const CATALOG = {
     line: i => join(i.kind, i.effect, i.body, i.cone, i.size)
   },
   beads: {
-    label: 'Seed beads', color: '#7a3fc0', unit: ['tube', 'tubes'], facet: 'size',
+    label: 'Seed beads', color: '#e34a6f', unit: ['tube', 'tubes'], facet: 'size',
     fields: [
       { k: 'size', label: 'Bead size', type: 'select', opts: ['15/0', '13/0', '11/0', '10/0', '8/0', '6/0', 'Other'] },
       { k: 'shape', label: 'Shape', type: 'select', opts: ['Round', 'Cylinder (Delica)', 'Bugle', 'Hex', 'Triangle', 'Cube', 'Drop'] },
@@ -101,7 +101,7 @@ const CATALOG = {
     totals: i => [i.grams && ['Total weight', tidy(num(i.grams) * num(i.qty)) + ' g']]
   },
   glass: {
-    label: 'Stained glass', color: '#b45309', unit: ['panel', 'panels'], facet: 'glassType',
+    label: 'Stained glass', color: '#e34a6f', unit: ['panel', 'panels'], facet: 'glassType',
     fields: [
       { k: 'glassType', label: 'Glass type', type: 'suggest', opts: ['Cathedral', 'Opalescent', 'Wispy', 'Streaky', 'Iridescent', 'Clear textured', 'Mirror', 'Scrap'] },
       { k: 'texture', label: 'Texture', type: 'suggest', opts: ['Smooth', 'Hammered', 'Ripple', 'Seedy', 'Waterglass', 'Granite'] },
@@ -113,7 +113,7 @@ const CATALOG = {
     totals: i => [i.width && i.height && ['Total area', tidy(num(i.width) * num(i.height) * num(i.qty) / 144) + ' sq ft']]
   },
   fabric: {
-    label: 'Fabric', color: '#c2410c', unit: ['yard', 'yards'], step: 0.25, facet: 'kind',
+    label: 'Fabric', color: '#e34a6f', unit: ['yard', 'yards'], step: 0.25, facet: 'kind',
     fields: [
       { k: 'kind', label: 'Kind', type: 'select', opts: ['Fabric', 'Interfacing'], def: 'Fabric' },
       { k: 'material', label: 'Material', type: 'suggest', opts: ['Quilting cotton', 'Cotton', 'Linen', 'Flannel', 'Fleece', 'Felt', 'Denim', 'Canvas', 'Jersey knit', 'Satin', 'Tulle', 'Minky', 'Vinyl'], when: ['kind', 'Fabric'] },
@@ -124,8 +124,20 @@ const CATALOG = {
     ],
     line: i => join(i.kind === 'Interfacing' ? 'Interfacing' : i.material, i.pattern, i.attach, i.heft, i.width && i.width + ' in wide')
   },
+  patterns: {
+    label: 'Patterns', color: '#7ac74f', unit: ['pattern', 'patterns'], facet: 'makes',
+    fields: [
+      { k: 'number', label: 'Pattern number', type: 'text' },
+      { k: 'makes', label: 'What it makes', type: 'suggest', opts: ['Dress', 'Top', 'Pants', 'Skirt', 'Outerwear', 'Kids', 'Costume', 'Bag', 'Quilt', 'Home', 'Toy', 'Accessory'] },
+      { k: 'sizes', label: 'Sizes', type: 'text' },
+      { k: 'format', label: 'Format', type: 'select', opts: ['Paper', 'PDF', 'Book or magazine'] },
+      { k: 'cut', label: 'Cut or uncut', type: 'select', opts: ['Uncut', 'Cut'] },
+      { k: 'needs', label: 'Fabric needed', type: 'text' }
+    ],
+    line: i => join(i.makes, i.number && '#' + String(i.number).replace(/^#/, ''), i.sizes && 'Sizes ' + i.sizes, i.format, i.cut)
+  },
   stamps: {
-    label: 'Stamps', color: '#c0265f', unit: ['set', 'sets'], facet: 'theme',
+    label: 'Stamps', color: '#e34a6f', unit: ['set', 'sets'], facet: 'theme',
     fields: [
       { k: 'stampType', label: 'Stamp type', type: 'suggest', opts: ['Clear', 'Cling rubber', 'Wood mounted', 'Foam', 'Self-inking', 'Wax seal'] },
       { k: 'theme', label: 'Theme', type: 'suggest', opts: ['Sentiments', 'Floral', 'Animals', 'Holiday', 'Birthday', 'Alphabet and numbers', 'Backgrounds', 'Borders'] },
@@ -136,7 +148,7 @@ const CATALOG = {
     line: i => join(i.stampType, i.theme, i.pieces && `${i.pieces} in set`, i.dies === 'Yes' && 'Has dies')
   },
   kits: {
-    label: 'Project kits', color: '#3f7d20', unit: ['kit', 'kits'], facet: 'status',
+    label: 'Project kits', color: '#f7b2bd', unit: ['kit', 'kits'], facet: 'status',
     fields: [
       { k: 'craft', label: 'Craft', type: 'suggest', opts: ['Knitting', 'Crochet', 'Cross stitch', 'Embroidery', 'Diamond painting', 'Beading', 'Sewing', 'Painting', 'Stained glass', 'Punch needle'] },
       { k: 'status', label: 'Status', type: 'select', opts: ['Unopened', 'Started', 'Finished'], def: 'Unopened' },
@@ -145,7 +157,7 @@ const CATALOG = {
     line: i => join(i.craft, i.status, i.missing && 'Missing: ' + i.missing)
   },
   other: {
-    label: 'Other', color: '#8a6d1d', unit: ['item', 'items'], facet: 'group',
+    label: 'Other', color: '#f7b2bd', unit: ['item', 'items'], facet: 'group',
     fields: [
       { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
       { k: 'group', label: 'Type of supply', type: 'text' },

@@ -48,7 +48,7 @@ const test = id => data.tests.find(t => t.id === id);
 const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
-let ui = { tab: 'supplies', craft: '', cat: '', facet: '', q: '', sort: 'name', testQ: '' };
+let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', q: '', sort: 'name', testQ: '' };
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
@@ -58,7 +58,7 @@ function toast(msg) {
   (dlg.open ? dlg : document.body).append(t);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
 }
-const isLow = i => !!i.low || (num(i.qty) <= 0 && i.cat !== 'kits');
+const isLow = i => !!i.low || (num(i.qty) <= 0 && !['kits', 'patterns'].includes(i.cat));
 const unit = (i, n = i.qty) => CATALOG[i.cat].unit[num(n) === 1 ? 0 : 1];
 const swatch = (o, color) => o.thumb
   ? `<img class="sw" src="${esc(o.thumb)}" alt="">`
@@ -97,38 +97,41 @@ dlg.addEventListener('cancel', e => { e.preventDefault(); leave(); });
 
 /* ---------- tabs ---------- */
 function render() {
-  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  ({ supplies: vSupplies, projects: vProjects, tests: vTests, shopping: vShopping, backup: vBackup })[ui.tab]();
+  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === (ui.tab === 'tests' ? 'supplies' : ui.tab) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  ({ supplies: vSupplies, projects: vProjects, tests: vTests, shopping: vShopping, settings: vSettings })[ui.tab]();
 }
 
 function vSupplies() {
-  const inCraft = ui.craft ? data.items.filter(i => craftOf(i) === ui.craft) : data.items;
+  const home = !ui.craft && !ui.all;
+  const pool = ui.craft ? data.items.filter(i => craftOf(i) === ui.craft) : data.items;
   const count = (list, k) => list.filter(i => i.cat === k).length;
-  const chips = ui.craft ? Object.keys(CATALOG).filter(k => count(inCraft, k)) : [];
+  const chips = home ? [] : Object.keys(CATALOG).filter(k => count(pool, k));
   if (!chips.includes(ui.cat)) ui.cat = '';
   const f = ui.cat && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet);
-  const vals = f ? [...new Set(inCraft.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
+  const vals = f ? [...new Set(pool.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
   if (!vals.includes(ui.facet)) ui.facet = '';
-  view.innerHTML = `${ui.craft ? '<button class="up" data-act="craft" data-craft="">‹ All crafts</button>' : ''}
-    <div class="head"><h1>${esc(ui.craft || 'Supplies')}</h1><button class="btn" data-act="add">Add supply</button></div>
+  view.innerHTML = `${home ? '' : `<div class="crumbs"><button class="up" data-act="craft" data-craft="">‹ All crafts</button>${ui.craft === 'Ceramics' ? '<button class="up" data-act="tab" data-tab="tests">Glaze log ›</button>' : ''}</div>`}
+    <div class="head"><h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}
-    ${ui.craft ? '' : `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color}"><b>${k}</b><span>${data.items.filter(i => craftOf(i) === k).length}</span></button>`).join('')}</div>`}
-    ${inCraft.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">
-    ${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${inCraft.length}</button>
-    ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(inCraft, k)}</button>`).join('')}</div>` : ''}
+    ${pool.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">` : ''}
+    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => craftOf(i) === k).length}</span></button>`).join('')}
+      ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
+    : pool.length ? `${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${pool.length}</button>
+    ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(pool, k)}</button>`).join('')}</div>` : ''}
     <div class="filters">${vals.length ? `<select id="facet" aria-label="${esc(f.label)}">${options(vals, ui.facet, f.label + ': all')}</select>` : ''}
       <select id="sort" aria-label="Sort">${[['name', 'Sort: name'], ['new', 'Sort: newest'], ['color', 'Sort: color']].map(([v, l]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     <div id="results"></div>`;
   results();
 }
 function results() {
-  const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim();
+  const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim(), tiles = $('.crafts');
+  // The first screen shows the crafts; a search swaps them for matching supplies.
+  if (tiles) { tiles.hidden = !!q; if (!q) { $('#results').innerHTML = ''; return; } }
   const list = data.items.filter(i => (!ui.craft || craftOf(i) === ui.craft) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
   list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
   $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
-    : ui.craft && !data.items.some(i => craftOf(i) === ui.craft) ? '<div class="empty"><strong>Nothing here yet</strong>Tap Add supply to start this craft.</div>'
-    : data.items.length ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
-    : '<div class="empty"><strong>Your stash is empty</strong>Add your first skein, jar or tube to get started.</div>';
+    : q || ui.cat ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
+    : '<div class="empty"><strong>Nothing here yet</strong>Tap Add supply to start this craft.</div>';
 }
 
 function vProjects() {
@@ -136,7 +139,7 @@ function vProjects() {
   view.innerHTML = `<div class="head"><h1>Projects</h1><button class="btn" data-act="newProject">New project</button></div>
     ${groups.map(([s, ps]) => `<h2>${s}</h2><ul class="list">${ps.map(p => {
       const d = p.steps.filter(x => x.done).length;
-      return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#0b6b5d')}<span class="main"><span class="name">${esc(p.name)}</span>
+      return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#7ac74f')}<span class="main"><span class="name">${esc(p.name)}</span>
         <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span></span></button></li>`;
     }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
 }
@@ -148,7 +151,7 @@ const layerText = l => layerName(l) + (num(l.coats) ? ` × ${tidy(num(l.coats))}
 const testRow = t => `<li><button class="row" data-act="openTest" data-id="${esc(t.id)}">${swatch(t, CATALOG.glaze.color)}<span class="main"><span class="name">${esc(t.name)}</span>
   <span class="sub" style="display:block">${esc(t.layers.map(layerText).join(' + '))}</span><span class="sub" style="display:block">${esc(join(t.cone, t.clay, t.result))}</span></span></button></li>`;
 function vTests() {
-  view.innerHTML = `<div class="head"><h1>Glaze log</h1><button class="btn" data-act="newTest">Add test</button></div>
+  view.innerHTML = `<button class="up" data-act="craft" data-craft="Ceramics">‹ Ceramics</button><div class="head"><h1>Glaze log</h1><button class="btn" data-act="newTest">Add test</button></div>
     ${data.tests.length ? `<input type="search" id="testQ" placeholder="Search glazes, clay, cone or result" aria-label="Search your glaze log" value="${esc(ui.testQ)}" autocomplete="off">` : ''}<div id="testList" style="margin-top:12px"></div>`;
   testResults();
 }
@@ -224,9 +227,14 @@ function vShopping() {
 }
 
 const meta = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } } };
-function vBackup() {
+function vSettings() {
+  const mode = applyTheme();
   const last = meta.get('lastBackup');
-  view.innerHTML = `<div class="head"><h1>Backup</h1></div>
+  view.innerHTML = `<div class="head"><h1>Settings</h1></div>
+    <h2 style="margin-top:0">Appearance</h2>
+    <div class="modes">${[['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-act="theme" data-theme-choice="${v}" aria-pressed="${mode === v}">${l}</button>`).join('')}</div>
+    <p class="soft">Automatic follows your phone's setting.</p>
+    <h2>Backup</h2>
     <div class="note"><p><b>${last ? 'Last backup: ' + esc(niceDate(last)) : 'You have not made a backup yet'}</b></p>
     <p class="soft">Your ${data.items.length} supplies, ${data.projects.length} projects and ${data.tests.length} glaze tests are stored only on this device. If you delete the app or lose the phone, a backup file is the only way to get them back.</p></div>
     <button class="btn wide" data-act="backup">Save a backup file</button>
@@ -502,11 +510,13 @@ async function restore(file) {
 
 /* ---------- actions ---------- */
 const acts = {
-  tab: el => { ui.tab = el.dataset.tab; readyBackup = null; render(); scrollTo(0, 0); },
+  tab: el => { ui.tab = el.dataset.tab; Object.assign(ui, { craft: '', all: false, cat: '', facet: '', q: '' }); readyBackup = null; render(); scrollTo(0, 0); },
   back: leave,
   add: () => ui.cat ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
   newItem: el => itemForm(el.dataset.cat, preset(el.dataset.cat), pickCategory),
-  craft: el => { Object.assign(ui, { craft: el.dataset.craft, cat: '', facet: '', q: '' }); render(); scrollTo(0, 0); },
+  craft: el => { Object.assign(ui, { tab: 'supplies', craft: el.dataset.craft, all: false, cat: '', facet: '', q: '' }); render(); scrollTo(0, 0); },
+  theme: el => { meta.set('theme', el.dataset.themeChoice); render(); },
+  allSupplies: () => { ui.all = true; render(); scrollTo(0, 0); },
   cat: el => {
     const x = $('.chips').scrollLeft;
     ui.cat = el.dataset.cat; ui.facet = ''; render(); $('.chips').scrollLeft = x;

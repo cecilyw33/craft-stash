@@ -5,11 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Craft Stash</title>
 <meta name="description" content="Track craft supplies and projects, stored on your own phone.">
-<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14171d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fff7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10281f" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Craft Stash">
 <meta name="format-detection" content="telephone=no">
+<script>
+  // Apply the chosen look before anything is drawn. No choice means follow the phone.
+  function applyTheme() {
+    var t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = null;
+    if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('meta[name=theme-color]').forEach(function (m) {
+      m.content = (t || (m.media.indexOf('dark') > 0 ? 'dark' : 'light')) === 'dark' ? '#10281f' : '#fff7f8';
+    });
+    return t || 'auto';
+  }
+  applyTheme();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -20,9 +34,8 @@
 <nav class="tabs" aria-label="Main">
   <button data-act="tab" data-tab="supplies">Supplies</button>
   <button data-act="tab" data-tab="projects">Projects</button>
-  <button data-act="tab" data-tab="tests">Glaze log</button>
   <button data-act="tab" data-tab="shopping">Shopping</button>
-  <button data-act="tab" data-tab="backup">Backup</button>
+  <button data-act="tab" data-tab="settings">Settings</button>
 </nav>
 <dialog id="dlg"><div id="sheet"></div></dialog>
 <noscript>Craft Stash needs JavaScript turned on.</noscript>
