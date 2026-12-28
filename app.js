@@ -48,7 +48,7 @@ const test = id => data.tests.find(t => t.id === id);
 const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
-let ui = { tab: 'supplies', cat: '', facet: '', q: '', sort: 'name', testQ: '' };
+let ui = { tab: 'supplies', craft: '', cat: '', facet: '', q: '', sort: 'name', testQ: '' };
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
@@ -70,7 +70,7 @@ const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="
 const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
   [...new Set(sel ? [...list, sel] : list)].map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const matches = (i, q) => {
-  const hay = [CATALOG[i.cat].label, i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
+  const hay = [CATALOG[i.cat].label, craftOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -102,15 +102,20 @@ function render() {
 }
 
 function vSupplies() {
-  const chips = Object.entries(CATALOG).map(([k, c]) => [k, c, data.items.filter(i => i.cat === k).length]).filter(x => x[2] || x[0] === ui.cat);
+  const inCraft = ui.craft ? data.items.filter(i => craftOf(i) === ui.craft) : data.items;
+  const count = (list, k) => list.filter(i => i.cat === k).length;
+  const chips = ui.craft ? Object.keys(CATALOG).filter(k => count(inCraft, k)) : [];
+  if (!chips.includes(ui.cat)) ui.cat = '';
   const f = ui.cat && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet);
-  const vals = f ? [...new Set(data.items.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
-  if (ui.facet && !vals.includes(ui.facet)) ui.facet = '';
-  view.innerHTML = `<div class="head"><h1>Supplies</h1><button class="btn" data-act="add">Add supply</button></div>
+  const vals = f ? [...new Set(inCraft.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
+  if (!vals.includes(ui.facet)) ui.facet = '';
+  view.innerHTML = `${ui.craft ? '<button class="up" data-act="craft" data-craft="">‹ All crafts</button>' : ''}
+    <div class="head"><h1>${esc(ui.craft || 'Supplies')}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}
-    ${data.items.length ? `<input type="search" id="q" placeholder="Search your supplies" aria-label="Search your supplies" value="${esc(ui.q)}" autocomplete="off">
-    <div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${data.items.length}</button>
-    ${chips.map(([k, c, n]) => `<button class="chip" style="--c:${c.color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${c.label} ${n}</button>`).join('')}</div>
+    ${ui.craft ? '' : `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color}"><b>${k}</b><span>${data.items.filter(i => craftOf(i) === k).length}</span></button>`).join('')}</div>`}
+    ${inCraft.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">
+    ${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${inCraft.length}</button>
+    ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(inCraft, k)}</button>`).join('')}</div>` : ''}
     <div class="filters">${vals.length ? `<select id="facet" aria-label="${esc(f.label)}">${options(vals, ui.facet, f.label + ': all')}</select>` : ''}
       <select id="sort" aria-label="Sort">${[['name', 'Sort: name'], ['new', 'Sort: newest'], ['color', 'Sort: color']].map(([v, l]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     <div id="results"></div>`;
@@ -118,9 +123,10 @@ function vSupplies() {
 }
 function results() {
   const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim();
-  const list = data.items.filter(i => (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
+  const list = data.items.filter(i => (!ui.craft || craftOf(i) === ui.craft) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
   list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
   $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
+    : ui.craft && !data.items.some(i => craftOf(i) === ui.craft) ? '<div class="empty"><strong>Nothing here yet</strong>Tap Add supply to start this craft.</div>'
     : data.items.length ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
     : '<div class="empty"><strong>Your stash is empty</strong>Add your first skein, jar or tube to get started.</div>';
 }
@@ -297,8 +303,11 @@ function itemForm(cat, i, back) {
     </form>`, back);
   applyWhen($('#itemForm'));
 }
+// Fill in what we already know when adding from inside a craft.
+const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : ['tools', 'kits', 'other'].includes(cat) ? { craft: ui.craft } : {};
 function pickCategory() {
-  openSheet(`${bar('What are you adding?')}<div class="cats">${Object.entries(CATALOG).map(([k, c]) => `<button data-act="newItem" data-cat="${k}" style="--c:${c.color}"><i></i>${k === 'fabric' ? 'Fabric and interfacing' : k === 'glaze' ? 'Glazes and underglazes' : k === 'clay' ? 'Polymer and ceramic clay' : c.label}</button>`).join('')}</div>`);
+  const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft ? 'Polymer clay' : 'Polymer and ceramic clay' };
+  openSheet(`${bar('What are you adding?')}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {
   if (formPhoto === null) store('photos').delete(id);
@@ -495,8 +504,9 @@ async function restore(file) {
 const acts = {
   tab: el => { ui.tab = el.dataset.tab; readyBackup = null; render(); scrollTo(0, 0); },
   back: leave,
-  add: () => ui.cat ? itemForm(ui.cat, {}, pickCategory) : pickCategory(),
-  newItem: el => itemForm(el.dataset.cat, {}, pickCategory),
+  add: () => ui.cat ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
+  newItem: el => itemForm(el.dataset.cat, preset(el.dataset.cat), pickCategory),
+  craft: el => { Object.assign(ui, { craft: el.dataset.craft, cat: '', facet: '', q: '' }); render(); scrollTo(0, 0); },
   cat: el => {
     const x = $('.chips').scrollLeft;
     ui.cat = el.dataset.cat; ui.facet = ''; render(); $('.chips').scrollLeft = x;

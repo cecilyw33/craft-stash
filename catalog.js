@@ -8,6 +8,27 @@ const num = v => Number(v) || 0;
 const tidy = n => String(Math.round(n * 100) / 100);
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 
+// The big categories. cats: the kinds of supply offered when adding inside that craft.
+const CRAFTS = {
+  'Yarn': { color: '#b8326b', cats: ['yarn', 'tools', 'kits'], like: /yarn|knit|crochet|weav|loom|punch/i },
+  'Ceramics': { color: '#0e7c6b', cats: ['glaze', 'clay', 'tools', 'kits'], like: /ceramic|pottery/i },
+  'Polymer clay': { color: '#9c5a3c', cats: ['clay', 'tools', 'kits'], like: /polymer/i },
+  'Painting': { color: '#2563c9', cats: ['paint', 'tools', 'kits'], like: /paint/i },
+  'Beading': { color: '#7a3fc0', cats: ['beads', 'tools', 'kits'], like: /bead/i },
+  'Stained glass': { color: '#b45309', cats: ['glass', 'tools', 'kits'], like: /glass/i },
+  'Sewing': { color: '#c2410c', cats: ['fabric', 'tools', 'kits'], like: /sew|quilt|stitch|embroider/i },
+  'Stamping': { color: '#c0265f', cats: ['stamps', 'tools', 'kits'], like: /stamp|card/i },
+  'General': { color: '#5b6472', cats: ['tools', 'kits', 'other'], like: /$^/ }
+};
+const CAT_CRAFT = { yarn: 'Yarn', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', stamps: 'Stamping' };
+function craftOf(i) {
+  if (CAT_CRAFT[i.cat]) return CAT_CRAFT[i.cat];
+  if (i.cat === 'clay') return i.kind === 'Ceramic' ? 'Ceramics' : 'Polymer clay';
+  if (Object.hasOwn(CRAFTS, i.craft || '')) return i.craft;
+  const words = i.craft || i.group || '';
+  return Object.keys(CRAFTS).find(k => CRAFTS[k].like.test(words)) || 'General';
+}
+
 const CATALOG = {
   yarn: {
     label: 'Yarn', color: '#b8326b', unit: ['skein', 'skeins'], facet: 'weight',
@@ -37,10 +58,11 @@ const CATALOG = {
   tools: {
     label: 'Tools', color: '#5b6472', unit: ['tool', 'tools'], facet: 'group',
     fields: [
-      { k: 'group', label: 'Tool category', type: 'suggest', opts: ['Knitting and crochet', 'Painting', 'Ceramics', 'Beading', 'Stained glass', 'Sewing', 'Cutting', 'Measuring', 'Glue and adhesives', 'General'] },
+      { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
+      { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue and adhesives', 'Machines'] },
       { k: 'size', label: 'Size', type: 'text' }
     ],
-    line: i => join(i.group, i.size)
+    line: i => join(craftOf(i), i.group, i.size)
   },
   glaze: {
     label: 'Glazes', color: '#0e7c6b', unit: ['jar', 'jars'], facet: 'kind',
@@ -125,6 +147,7 @@ const CATALOG = {
   other: {
     label: 'Other', color: '#8a6d1d', unit: ['item', 'items'], facet: 'group',
     fields: [
+      { k: 'craft', label: 'Used for', type: 'select', opts: Object.keys(CRAFTS), def: 'General' },
       { k: 'group', label: 'Type of supply', type: 'text' },
       { k: 'size', label: 'Size', type: 'text' }
     ],
