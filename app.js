@@ -49,7 +49,7 @@ const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
 let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', q: '', sort: 'name', testQ: '' };
-const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Stamping', 'Other'];
+const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Paper crafts', 'Other'];
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
@@ -71,7 +71,7 @@ const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="
 const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
   [...new Set(sel ? [...list, sel] : list)].map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const matches = (i, q) => {
-  const hay = [CATALOG[i.cat].label, craftOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
+  const hay = [CATALOG[i.cat].label, ...craftsOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -104,7 +104,7 @@ function render() {
 
 function vSupplies() {
   const home = !ui.craft && !ui.all;
-  const pool = ui.craft ? data.items.filter(i => craftOf(i) === ui.craft) : data.items;
+  const pool = ui.craft ? data.items.filter(i => craftsOf(i).includes(ui.craft)) : data.items;
   const count = (list, k) => list.filter(i => i.cat === k).length;
   const chips = home ? [] : Object.keys(CATALOG).filter(k => count(pool, k));
   if (!chips.includes(ui.cat)) ui.cat = '';
@@ -112,10 +112,10 @@ function vSupplies() {
   const vals = f ? [...new Set(pool.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
   if (!vals.includes(ui.facet)) ui.facet = '';
   view.innerHTML = `${home ? '' : `<div class="crumbs"><button class="up" data-act="craft" data-craft="">‹ All crafts</button>${ui.craft === 'Ceramics' ? '<button class="up" data-act="tab" data-tab="tests">Glaze log ›</button>' : ''}</div>`}
-    <div class="head"><h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
+    <div class="head">${home ? '<img class="logo" src="logo.svg" alt="">' : ''}<h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}${home ? backupNote() : ''}
     ${pool.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">` : ''}
-    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => craftOf(i) === k).length}</span></button>`).join('')}
+    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => craftsOf(i).includes(k)).length}</span></button>`).join('')}
       ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
     : pool.length ? `${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${pool.length}</button>
     ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(pool, k)}</button>`).join('')}</div>` : ''}
@@ -128,7 +128,7 @@ function results() {
   const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim(), tiles = $('.crafts');
   // The first screen shows the crafts; a search swaps them for matching supplies.
   if (tiles) { tiles.hidden = !!q; if (!q) { $('#results').innerHTML = ''; return; } }
-  const list = data.items.filter(i => (!ui.craft || craftOf(i) === ui.craft) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
+  const list = data.items.filter(i => (!ui.craft || craftsOf(i).includes(ui.craft)) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
   list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
   $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
     : q || ui.cat ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
@@ -269,7 +269,7 @@ async function showItem(id, back) {
   const c = CATALOG[i.cat], used = data.projects.filter(p => p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
   const facts = [
     ['Brand', i.brand], ['Color', i.colorName],
-    ...c.fields.map(f => [f.label, i[f.k]]), ...(c.totals ? c.totals(i) : []),
+    ...c.fields.map(f => [f.label, f.type === 'crafts' ? craftsOf(i).join(', ') : i[f.k]]), ...(c.totals ? c.totals(i) : []),
     ['Stored in', i.location], ['Notes', i.notes]
   ].filter(f => f && f[1]);
   const photo = i.thumb && (await getPhoto(id) || i.thumb);
@@ -290,6 +290,7 @@ const photoInner = thumb => `${thumb ? `<img src="${esc(thumb)}" alt="Current ph
 const suggest = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].sort().map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
 
 function field(f, v, cat) {
+  if (f.type === 'crafts') return `<fieldset class="f"><legend>${f.label} (pick all that fit)</legend><div class="multi">${Object.keys(CRAFTS).map(c => `<label><input type="checkbox" name="crafts" value="${c}"${v.includes(c) ? ' checked' : ''}><span>${c}</span></label>`).join('')}</div></fieldset>`;
   const past = data.items.filter(i => i.cat === cat).map(i => i[f.k]);
   const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
     : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
@@ -312,7 +313,7 @@ function itemForm(cat, i, back) {
         <label class="f"><span>Brand</span><input name="brand" value="${esc(i.brand)}" maxlength="200" data-list="dl-brand" autocomplete="off"></label>
       </div>
       <div class="f"><span id="colorLabel">Color</span><div class="color"><input type="color" name="hex" class="${i.hex ? '' : 'unset'}" value="${esc(i.hex || '#888888')}" aria-label="Pick a color swatch"><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div></div>
-      ${c.fields.map(f => field(f, i[f.k] ?? f.def ?? '', cat)).join('')}
+      ${c.fields.map(f => field(f, f.type === 'crafts' && !isNew ? craftsOf(i) : i[f.k] ?? f.def ?? '', cat)).join('')}
       <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" data-list="dl-loc" autocomplete="off"></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="4000">${esc(i.notes)}</textarea></label>
       <label class="check"><input type="checkbox" name="low"${i.low ? ' checked' : ''}>Running low</label>
@@ -323,7 +324,7 @@ function itemForm(cat, i, back) {
   applyWhen($('#itemForm'));
 }
 // Fill in what we already know when adding from inside a craft.
-const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : ['tools', 'glue', 'kits', 'other'].includes(cat) ? { craft: ui.craft } : {};
+const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft ? 'Polymer clay' : 'Polymer and ceramic clay' };
   openSheet(`${bar('What are you adding?')}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
@@ -343,7 +344,8 @@ async function saveItem(form, more) {
   const next = { id: old.id, added: old.added, cat, name, qty: num(el.qty.value), low: el.low.checked };
   for (const k of ['brand', 'colorName', 'location', 'notes']) next[k] = el[k].value.trim();
   next.hex = el.hex.classList.contains('unset') ? '' : el.hex.value;
-  for (const f of c.fields) if (!el[f.k].closest('[hidden]')) next[f.k] = el[f.k].value.trim();
+  for (const f of c.fields) if (f.type === 'crafts') next.crafts = [...form.querySelectorAll('[name=crafts]:checked')].map(x => x.value);
+    else if (!el[f.k].closest('[hidden]')) next[f.k] = el[f.k].value.trim();
   next.thumb = formPhoto === undefined ? old.thumb : formPhoto?.thumb;
   if (!await commit(s => { s('items').put(next); savePhoto(s, next.id); })) return;
   dirty = false;
@@ -514,7 +516,7 @@ async function backup() {
 function checkBackup(b) {
   if (b && b.tests === undefined) b.tests = []; // backups made before the glaze log
   const ok = b && b.app === 'craft-stash' && b.version === 1 && STORES.every(s => Array.isArray(b[s]) && b[s].every(r => r && typeof r.id === 'string'))
-    && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)))
+    && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (i.crafts === undefined || Array.isArray(i.crafts)) && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)))
     && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies) && (p.pattern === undefined || Array.isArray(p.pattern)))
     && b.tests.every(t => typeof t.name === 'string' && Array.isArray(t.layers));
   if (!ok) throw new Error('not a backup');
