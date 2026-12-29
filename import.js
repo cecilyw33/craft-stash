@@ -10,8 +10,9 @@ const KIND_WORDS = [
   ['kits', /\bkits?\b/i],
   ['patterns', /\bpatterns?\b/i],
   ['cutters', /\b(cookie|clay|fondant) cutters?\b/i],
-  ['tools', /\b(hooks?|needles?|brush(es)?|scissors|shears|pliers|tweezers|glue guns?|rotary cutters?|cutting mats?|rulers?|looms?|stitch markers?|trimm(er|ing tool)s?|ribs?|scrapers?|sculpting tools?|clay tools?|sponges?|rolling pins?|kilns?|tools?|blades?|palette knife|punch)\b/i],
+  ['tools', /\b(hooks?|needles?|brush(es)?|scissors|shears|pliers|tweezers|glue guns?|rotary cutters?|cutting mats?|rulers?|looms?|stitch markers?|trimm(er|ing tool)s?|ribs?|scrapers?|squeegees?|sculpting tools?|clay tools?|sponges?|rolling pins?|kilns?|tools?|cutting machines?|cricut (?:maker|explore|joy|venture)|heat press(?:es)?|blades?|palette knife|punch)\b/i],
   ['stamps', /\bstamps?\b/i],
+  ['vinyl', /^(?!.*\b(?:tape|fabric|upholstery)\b).*\b(?:vinyl|htv|iron[ -]on)\b/i],
   ['glue', /\b(glues?|adhesives?|tapes?|washi|mod podge)\b/i],
   ['glaze', /\b(under)?glazes?\b/i],
   ['paint', /\b(paints?|gouache|watercolou?rs?|acrylic colou?rs?)\b/i],
@@ -63,6 +64,12 @@ function importFields(cat, p, choice) {
   if (cat === 'fabric') set('kind', /interfacing/i.test(head) ? 'Interfacing' : 'Fabric');
   if (cat === 'glue') set('kind', /\b(tape|washi)\b/i.test(head) ? 'Tape' : 'Glue');
 
+  if (cat === 'vinyl') {
+    const v = CATALOG.vinyl.fields[0].opts;
+    set('vinylType', /\bhtv\b|heat transfer|iron[ -]on/i.test(head) ? v[2] : /permanent/i.test(head) ? v[0] : /removable/i.test(head) ? v[1] : '');
+    const s = first(/(\d+(?:\.\d+)?)\s?(?:"|”|in\b\.?|inch(?:es)?)?\s?x\s?(\d+(?:\.\d+)?)\s?(ft|feet|foot|'|yards?|yds?|"|”|in\b|inch(?:es)?)/i, picked, p.title);
+    if (s) { set('width', s[1]); set('rollLength', s[2] + (/^(f|')/i.test(s[3]) ? ' ft' : /^y/i.test(s[3]) ? ' yd' : ' in')); }
+  }
   if (cat === 'yarn' || cat === 'fabric') set('material', fiberContent(p.body));
   if (cat === 'yarn') {
     set('weight', yarnWeight(p));

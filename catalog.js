@@ -18,13 +18,15 @@ const CRAFTS = {
   'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'glue', 'kits'], like: /bead/i },
   'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'glue', 'kits'], like: /glass/i },
   'Paper crafts': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'cutters', 'tools', 'glue', 'kits'], like: /stamp|card|paper|scrapbook/i },
+  'Vinyl': { color: '#119822', ink: '#fff', cats: ['vinyl', 'tools', 'glue', 'kits'], like: /vinyl|cricut|silhouette|iron.?on/i },
   // holds: every supply of this kind is here, whatever crafts it is also tagged with.
-  'Tools': { color: '#119822', ink: '#fff', cats: ['tools'], holds: 'tools' },
-  'Glue and tape': { color: '#7ac74f', ink: '#1b4838', cats: ['glue'], holds: 'glue' },
-  'Everything else': { color: '#1b4838', ink: '#fff', cats: ['other', 'stamps', 'cutters', 'kits'] }
+  'Tools': { color: '#7ac74f', ink: '#1b4838', cats: ['tools'], holds: 'tools' },
+  'Glue and tape': { color: '#1b4838', ink: '#fff', cats: ['glue'], holds: 'glue' },
+  'Project kits': { color: '#e34a6f', ink: '#fff', cats: ['kits'], holds: 'kits' },
+  'Everything else': { color: '#f7b2bd', ink: '#1b4838', cats: ['other', 'stamps', 'cutters'] }
 };
-const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Paper crafts' };
-// Crafts a supply can be tagged with. Tools, Glue and tape, and Everything else are not crafts.
+const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Paper crafts', vinyl: 'Vinyl' };
+// Crafts a supply can be tagged with. The ones with holds, and Everything else, are not crafts.
 const REST = 'Everything else';
 const CRAFT_TAGS = Object.keys(CRAFTS).filter(k => k !== REST && !CRAFTS[k].holds);
 function craftOf(i) {
@@ -39,7 +41,7 @@ function craftsOf(i) {
   const one = craftOf(i);
   return one ? [one] : [];
 }
-// Every big category a supply shows up in: its crafts, plus Tools or Glue and tape if it is one.
+// Every big category a supply shows up in: its crafts, plus Tools, Glue and tape, or Project kits if it is one.
 function placesOf(i) {
   const own = Object.keys(CRAFTS).find(k => CRAFTS[k].holds === i.cat), all = craftsOf(i);
   if (own) all.push(own);
@@ -76,8 +78,8 @@ const CATALOG = {
     label: 'Tools', color: '#1b4838', unit: ['tool', 'tools'], facet: 'group',
     fields: [
       { k: 'crafts', label: 'Used for', type: 'crafts' },
-      { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue guns', 'Machines'] },
-      { k: 'uses', label: 'What it uses (refills, blades, batteries)', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', 'Rotary blades, 28 mm', 'Rotary blades, 45 mm', 'Rotary blades, 60 mm', 'Craft knife blades, #11', 'AA batteries', 'AAA batteries'] },
+      { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue guns', 'Cutting machines', 'Weeding tools', 'Heat presses', 'Machines'] },
+      { k: 'uses', label: 'What it uses (refills, blades, batteries)', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', 'Rotary blades, 28 mm', 'Rotary blades, 45 mm', 'Rotary blades, 60 mm', 'Craft knife blades, #11', 'Cutting machine blades', 'Cutting machine mats', 'AA batteries', 'AAA batteries'] },
       { k: 'size', label: 'Size', type: 'text' }
     ],
     line: i => join(craftsOf(i).join(', '), i.group, i.size, i.uses && 'Uses ' + i.uses)
@@ -154,6 +156,19 @@ const CATALOG = {
     ],
     line: i => join(i.makes, i.number && '#' + String(i.number).replace(/^#/, ''), i.sizes && 'Sizes ' + i.sizes, i.format, i.cut)
   },
+  vinyl: {
+    label: 'Vinyl', color: '#119822', unit: ['piece', 'pieces'], facet: 'vinylType',
+    fields: [
+      { k: 'vinylType', label: 'Vinyl type', type: 'select', opts: ['Permanent adhesive', 'Removable adhesive', 'Heat transfer (HTV, iron-on)', 'Printable', 'Stencil', 'Window cling'] },
+      { k: 'finish', label: 'Finish', type: 'suggest', opts: ['Matte', 'Glossy', 'Glitter', 'Metallic', 'Holographic', 'Patterned', 'Glow in the dark', 'Color changing', 'Puff', 'Flocked'] },
+      { k: 'form', label: 'Roll or sheet', type: 'select', opts: ['Roll', 'Sheet'] },
+      { k: 'width', label: 'Width (inches)', type: 'number' },
+      { k: 'rollLength', label: 'Length left', type: 'text' },
+      { k: 'pressTemp', label: 'Press temperature', type: 'text', when: ['vinylType', 'Heat transfer (HTV, iron-on)'] },
+      { k: 'pressTime', label: 'Press time', type: 'text', when: ['vinylType', 'Heat transfer (HTV, iron-on)'] }
+    ],
+    line: i => join(i.vinylType, i.finish, i.form, i.width && i.width + ' in wide', i.rollLength)
+  },
   stamps: {
     label: 'Stamps', color: '#e34a6f', unit: ['set', 'sets'], facet: 'theme',
     fields: [
@@ -184,7 +199,7 @@ const CATALOG = {
       { k: 'kind', label: 'Kind', type: 'select', opts: ['Glue', 'Tape'], def: 'Glue' },
       { k: 'glueType', label: 'Glue type', type: 'suggest', opts: ['Hot glue sticks', 'White craft glue', 'Tacky glue', 'Fabric glue', 'Super glue', 'Jewelry glue', 'Wood glue', 'Glue stick', 'Spray adhesive', 'Epoxy', 'Decoupage glue'], when: ['kind', 'Glue'] },
       { k: 'glueSize', label: 'Glue size', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', '2 oz', '4 oz', '8 oz'], when: ['kind', 'Glue'] },
-      { k: 'tapeType', label: 'Tape type', type: 'suggest', opts: ['Washi', 'Double-sided', 'Foam', 'Masking', "Painter's", 'Clear', 'Packing', 'Copper foil', 'Hem tape', 'Floral', 'Duct'], when: ['kind', 'Tape'] },
+      { k: 'tapeType', label: 'Tape type', type: 'suggest', opts: ['Washi', 'Double-sided', 'Foam', 'Masking', "Painter's", 'Clear', 'Packing', 'Copper foil', 'Vinyl transfer tape', 'Hem tape', 'Floral', 'Duct'], when: ['kind', 'Tape'] },
       { k: 'tapeWidth', label: 'Tape width', type: 'text', when: ['kind', 'Tape'] },
       { k: 'worksOn', label: 'Works on', type: 'text' }
     ],
@@ -193,7 +208,7 @@ const CATALOG = {
   kits: {
     label: 'Project kits', color: '#f7b2bd', unit: ['kit', 'kits'], facet: 'status',
     fields: [
-      { k: 'craft', label: 'Craft', type: 'suggest', opts: ['Knitting', 'Crochet', 'Cross stitch', 'Embroidery', 'Diamond painting', 'Beading', 'Sewing', 'Painting', 'Stained glass', 'Punch needle'] },
+      { k: 'craft', label: 'Craft', type: 'suggest', opts: ['Knitting', 'Crochet', 'Cross stitch', 'Embroidery', 'Diamond painting', 'Beading', 'Sewing', 'Painting', 'Stained glass', 'Punch needle', 'Vinyl'] },
       { k: 'status', label: 'Status', type: 'select', opts: ['Unopened', 'Started', 'Finished'], def: 'Unopened' },
       { k: 'missing', label: 'Missing pieces', type: 'text' }
     ],

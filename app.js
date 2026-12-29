@@ -49,7 +49,7 @@ const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
 let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', q: '', sort: 'name', testQ: '' };
-const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Paper crafts', 'Other'];
+const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Paper crafts', 'Vinyl', 'Other'];
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
 function toast(msg) {
