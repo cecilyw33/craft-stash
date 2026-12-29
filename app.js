@@ -71,7 +71,7 @@ const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="
 const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
   [...new Set(sel ? [...list, sel] : list)].map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const matches = (i, q) => {
-  const hay = [CATALOG[i.cat].label, ...craftsOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
+  const hay = [CATALOG[i.cat].label, ...placesOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -104,10 +104,10 @@ function render() {
 
 function vSupplies() {
   const home = !ui.craft && !ui.all;
-  const pool = ui.craft ? data.items.filter(i => craftsOf(i).includes(ui.craft)) : data.items;
+  const pool = ui.craft ? data.items.filter(i => placesOf(i).includes(ui.craft)) : data.items;
   const count = (list, k) => list.filter(i => i.cat === k).length;
   const chips = home ? [] : Object.keys(CATALOG).filter(k => count(pool, k));
-  if (!chips.includes(ui.cat)) ui.cat = '';
+  if (!chips.includes(ui.cat)) ui.cat = CRAFTS[ui.craft]?.holds || '';
   const f = ui.cat && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet);
   const vals = f ? [...new Set(pool.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
   if (!vals.includes(ui.facet)) ui.facet = '';
@@ -115,7 +115,7 @@ function vSupplies() {
     <div class="head">${home ? '<img class="logo" src="logo.svg" alt="">' : ''}<h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}${home ? backupNote() : ''}
     ${pool.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">` : ''}
-    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => craftsOf(i).includes(k)).length}</span></button>`).join('')}
+    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => placesOf(i).includes(k)).length}</span></button>`).join('')}
       ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
     : pool.length ? `${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${pool.length}</button>
     ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(pool, k)}</button>`).join('')}</div>` : ''}
@@ -128,11 +128,11 @@ function results() {
   const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim(), tiles = $('.crafts');
   // The first screen shows the crafts; a search swaps them for matching supplies.
   if (tiles) { tiles.hidden = !!q; if (!q) { $('#results').innerHTML = ''; return; } }
-  const list = data.items.filter(i => (!ui.craft || craftsOf(i).includes(ui.craft)) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
+  const list = data.items.filter(i => (!ui.craft || placesOf(i).includes(ui.craft)) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
   list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
   $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
-    : q || ui.cat ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
-    : '<div class="empty"><strong>Nothing here yet</strong>Tap Add supply to start this craft.</div>';
+    : q || ui.facet ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
+    : '<div class="empty"><strong>Nothing here yet</strong>Tap Add supply to add the first one.</div>';
 }
 
 function vProjects() {
@@ -291,7 +291,7 @@ const photoInner = thumb => `${thumb ? `<img src="${esc(thumb)}" alt="Current ph
 const suggest = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].sort().map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
 
 function field(f, v, cat) {
-  if (f.type === 'crafts') return `<fieldset class="f"><legend>${f.label} (pick all that fit)</legend><div class="multi">${Object.keys(CRAFTS).map(c => `<label><input type="checkbox" name="crafts" value="${c}"${v.includes(c) ? ' checked' : ''}><span>${c}</span></label>`).join('')}</div></fieldset>`;
+  if (f.type === 'crafts') return `<fieldset class="f"><legend>${f.label} (pick all that fit)</legend><div class="multi">${CRAFT_TAGS.map(c => `<label><input type="checkbox" name="crafts" value="${c}"${v.includes(c) ? ' checked' : ''}><span>${c}</span></label>`).join('')}</div></fieldset>`;
   const past = data.items.filter(i => i.cat === cat).map(i => i[f.k]);
   const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
     : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
@@ -327,9 +327,9 @@ function itemForm(cat, i, back, note) {
   applyWhen($('#itemForm'));
 }
 // Fill in what we already know when adding from inside a craft.
-const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
+const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : !CRAFT_TAGS.includes(ui.craft) ? (CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [] } : {}) : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
-  const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft ? 'Polymer clay' : 'Polymer and ceramic clay' };
+  const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft === 'Polymer clay' ? 'Polymer clay' : 'Polymer and ceramic clay' };
   openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {

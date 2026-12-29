@@ -18,20 +18,32 @@ const CRAFTS = {
   'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'glue', 'kits'], like: /bead/i },
   'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'glue', 'kits'], like: /glass/i },
   'Paper crafts': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'cutters', 'tools', 'glue', 'kits'], like: /stamp|card|paper|scrapbook/i },
-  'General': { color: '#119822', ink: '#fff', cats: ['tools', 'glue', 'stamps', 'cutters', 'kits', 'other'], like: /$^/ }
+  // holds: every supply of this kind is here, whatever crafts it is also tagged with.
+  'Tools': { color: '#119822', ink: '#fff', cats: ['tools'], holds: 'tools' },
+  'Glue and tape': { color: '#7ac74f', ink: '#1b4838', cats: ['glue'], holds: 'glue' },
+  'Everything else': { color: '#1b4838', ink: '#fff', cats: ['other', 'stamps', 'cutters', 'kits'] }
 };
 const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Paper crafts' };
+// Crafts a supply can be tagged with. Tools, Glue and tape, and Everything else are not crafts.
+const REST = 'Everything else';
+const CRAFT_TAGS = Object.keys(CRAFTS).filter(k => k !== REST && !CRAFTS[k].holds);
 function craftOf(i) {
   if (CAT_CRAFT[i.cat]) return CAT_CRAFT[i.cat];
   if (i.cat === 'clay') return i.kind === 'Ceramic' ? 'Ceramics' : 'Polymer clay';
-  if (Object.hasOwn(CRAFTS, i.craft || '')) return i.craft;
   const words = i.craft || i.group || '';
-  return Object.keys(CRAFTS).find(k => CRAFTS[k].like.test(words)) || 'General';
+  return CRAFT_TAGS.find(k => k === words) || CRAFT_TAGS.find(k => CRAFTS[k].like.test(words)) || '';
 }
-// Every craft a supply shows up under. Some supplies, like stamps, can be in several.
+// The crafts a supply is tagged with. Can be none, or several.
 function craftsOf(i) {
-  const picked = (Array.isArray(i.crafts) ? i.crafts : []).filter(c => Object.hasOwn(CRAFTS, c));
-  return picked.length ? picked : [craftOf(i)];
+  if (Array.isArray(i.crafts)) return i.crafts.filter(c => CRAFT_TAGS.includes(c));
+  const one = craftOf(i);
+  return one ? [one] : [];
+}
+// Every big category a supply shows up in: its crafts, plus Tools or Glue and tape if it is one.
+function placesOf(i) {
+  const own = Object.keys(CRAFTS).find(k => CRAFTS[k].holds === i.cat), all = craftsOf(i);
+  if (own) all.push(own);
+  return all.length ? all : [REST];
 }
 
 const CATALOG = {

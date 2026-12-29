@@ -117,8 +117,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
 .crafts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
 .crafts [data-craft] { min-height: 88px; padding: 12px 14px; border-radius: 16px; background: var(--c); color: var(--i); text-align: left; display: flex; flex-direction: column; justify-content: space-between; font-size: 1.1875rem; font-weight: 700; line-height: 1.2; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
-.crafts [data-craft=General], .crafts .btn { grid-column: 1 / -1; }
-@media (min-width: 560px) { .crafts { grid-template-columns: repeat(3, 1fr); } .crafts [data-craft=General] { grid-column: auto; } }
+.crafts [data-craft='Everything else'], .crafts .btn { grid-column: 1 / -1; }
+@media (min-width: 560px) { .crafts { grid-template-columns: repeat(3, 1fr); } .crafts [data-craft='Everything else'] { grid-column: auto; } }
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .modes button { min-height: 48px; border-radius: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--line); }
 .modes button[aria-pressed=true] { background: var(--cherry); color: var(--pine); border-color: var(--cherry); }
