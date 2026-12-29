@@ -1,6 +1,7 @@
 'use strict';
 /* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
 
+const APP = 16; // the same number as VERSION in sw.js, shown in Settings
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -242,7 +243,11 @@ function vSettings() {
     <p class="soft">On iPhone, choose Save to Files, then pick iCloud Drive.</p>
     <h2>Restore</h2>
     <p class="soft">Open a backup file to bring everything back. It replaces what is in the app now.</p>
-    <div class="photo"><label class="btn quiet">Choose a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>`;
+    <div class="photo"><label class="btn quiet">Choose a backup file<input type="file" id="restore" accept=".json,application/json"></label></div>
+    <h2>App version</h2>
+    <p>You have version ${APP}.</p>
+    <button class="btn quiet wide" data-act="update">Check for an update</button>
+    <p class="soft">Craft Stash also looks for updates by itself when you open it. Updating keeps everything you have added.</p>`;
 }
 
 // A nudge when it has been a month since the last backup, or a week of use without one.
@@ -540,6 +545,16 @@ const acts = {
   back: leave,
   add: () => ui.cat ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
   newItem: el => itemForm(el.dataset.cat, preset(el.dataset.cat), pickCategory),
+  update: async () => {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (!reg) { toast('Updates are not available in this browser.'); return; }
+    try { await reg.update(); } catch { toast('Could not check. Make sure you are online.'); return; }
+    if (updated) { restart(); return; }
+    const next = reg.installing;
+    if (!next && !reg.waiting) { toast('You have the latest version.'); return; }
+    toast('Getting the update. This takes a few seconds.');
+    next?.addEventListener('statechange', () => { if (next.state === 'redundant' && !updated) toast('The update did not finish. Please try again.'); });
+  },
   importKinds, importKind: el => importForm(el.dataset.cat),
   craft: el => { Object.assign(ui, { tab: 'supplies', craft: el.dataset.craft, all: false, cat: '', facet: '', q: '' }); render(); scrollTo(0, 0); },
   theme: el => { meta.set('theme', el.dataset.themeChoice); render(); },
@@ -729,6 +744,28 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { e.preventDefault(); closePicks(); }
 });
 
+/* ---------- updates ----------
+   A new version downloads in the background, then the app restarts itself when nothing is being typed or saved. */
+let updated = false; // a newer version is ready and waiting for a restart
+function restart() {
+  try { sessionStorage.setItem('updated', '1'); } catch { /* optional */ }
+  location.reload();
+}
+const idle = () => !busy && !dlg.open && ![...view.querySelectorAll('input:not([type=checkbox]), textarea')].some(x => x.value);
+function watchUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
+  let had = !!sw.controller; // the very first install is not an update
+  sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } updated = true; if (idle()) restart(); });
+  // Phones keep an app open for days, so look again each time it comes back on screen.
+  document.addEventListener('visibilitychange', () => {
+    if (updated) { if (idle()) restart(); }
+    else if (!document.hidden) sw.getRegistration().then(reg => reg?.update()).catch(() => {});
+  });
+  sw.register('sw.js').catch(console.error);
+  try { if (sessionStorage.getItem('updated')) { sessionStorage.removeItem('updated'); toast(`Updated to version ${APP}`); } } catch { /* optional */ }
+}
+
 /* ---------- start ---------- */
 (async () => {
   try { db = await openDB(); await reload(); render(); }
@@ -738,5 +775,5 @@ document.addEventListener('keydown', e => {
     return;
   }
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+  watchUpdates();
 })();
