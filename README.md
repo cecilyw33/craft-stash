@@ -5,5 +5,5 @@ A small offline web app for tracking craft supplies, projects and glaze tests. E
 - `catalog.js`: the supply types and their fields
 - `import.js`: adding a supply from a shop link
 - `app.js`: the app
-- `icons/`: pictures for each supply. Most are from Microsoft's Fluent Emoji (MIT, see `icons/LICENSE.txt`); beads, clay, glass, needles, stamps and vinyl were drawn for this app
+- `icons.js`: the line icons. Some are from Phosphor Icons (MIT, see `icons-LICENSE.txt`); the rest were drawn for this app
 - `sw.js`: offline support. Change `VERSION` whenever any app file changes.

@@ -69,7 +69,7 @@ function needleName(i) {
   return [`${i.size} ${type}`, i.needleLength, (i.material || '').toLowerCase()].filter(Boolean).join(', ');
 }
 
-// The picture for a supply with no photo or color: icons/<name>.svg. Every kind of supply has one with its own name.
+// The picture for a supply with no photo or color: see icons.js. Every kind of supply has one with its own name.
 const iconOf = i => i.cat === 'tools' && (i.needleType || NEEDLES.test(`${i.group || ''} ${i.name}`)) ? 'needles' : i.cat;
 
 const CATALOG = {

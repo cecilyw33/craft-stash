@@ -62,7 +62,6 @@ function toast(msg) {
 }
 const isLow = i => !!i.low || (num(i.qty) <= 0 && !['kits', 'patterns'].includes(i.cat));
 const unit = (i, n = i.qty) => CATALOG[i.cat].unit[num(n) === 1 ? 0 : 1];
-const icon = name => `<img class="icon" src="icons/${name}.svg" alt="">`;
 const swatch = (o, color, pic) => o.thumb
   ? `<img class="sw" src="${esc(o.thumb)}" alt="">`
   : pic && !o.hex ? `<span class="sw pic">${icon(pic)}</span>`
