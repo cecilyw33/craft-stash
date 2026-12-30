@@ -70,6 +70,16 @@ function importFields(cat, p, choice) {
     const s = first(/(\d+(?:\.\d+)?)\s?(?:"|”|in\b\.?|inch(?:es)?)?\s?x\s?(\d+(?:\.\d+)?)\s?(ft|feet|foot|'|yards?|yds?|"|”|in\b|inch(?:es)?)/i, picked, p.title);
     if (s) { set('width', s[1]); set('rollLength', s[2] + (/^(f|')/i.test(s[3]) ? ' ft' : /^y/i.test(s[3]) ? ' yd' : ' in')); }
   }
+  if (cat === 'patterns') {
+    // Whichever craft is named first, looking at the name before the description.
+    const m = first(/crochet|amigurumi|knit|quilt|cross[ -]?stitch|embroider|sew/i, head, p.tags, p.body)?.[0].toLowerCase() || '';
+    set('kind', /^(croch|amig)/.test(m) ? 'Crochet' : m === 'knit' ? 'Knitting' : m === 'quilt' ? 'Quilting' : /^(cross|emb)/.test(m) ? 'Embroidery or cross stitch' : m ? 'Sewing' : '');
+    if (/^(Crochet|Knitting)$/.test(out.kind)) {
+      set('yarnWeight', yarnWeight(p));
+      const yd = first(/(\d[\d,]*)\s?(?:yds?|yards?)\b/i, p.title, p.body), mm = first(/(?:hooks?|needles?)\b[^.]{0,60}?(\d{1,2}(?:\.\d+)?)\s?mm\b/i, p.body);
+      set('yarnNeeded', yd && yd[1] + ' yards'); set('needle', mm && mm[1] + ' mm');
+    }
+  }
   if (cat === 'yarn' || cat === 'fabric') set('material', fiberContent(p.body));
   if (cat === 'yarn') {
     set('weight', yarnWeight(p));
@@ -116,7 +126,7 @@ function importFields(cat, p, choice) {
   // Anything else with a list of choices: use a choice only if the product's own name says it.
   for (const f of c.fields) {
     if (!f.opts || out[f.k] || ['dies', 'foodSafe', 'cut', 'status', 'glueSize', 'coe', 'cone'].includes(f.k)) continue;
-    if (f.when && (out[f.when[0]] || c.fields.find(x => x.k === f.when[0]).def) !== f.when[1]) continue;
+    if (f.when && !f.when.slice(1).includes(out[f.when[0]] || c.fields.find(x => x.k === f.when[0]).def)) continue;
     const word = [...f.opts].sort((a, b) => b.length - a.length).find(o => new RegExp(`(?:^|[^a-z0-9])${o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, 'i').test(head));
     set(f.k, word);
   }

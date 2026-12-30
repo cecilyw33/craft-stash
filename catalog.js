@@ -1,7 +1,7 @@
 'use strict';
 /* What each kind of supply keeps track of. To change the app's fields, edit this file.
    type: text | number | select | suggest (type anything, with suggestions) | crafts (pick several)
-   when: only show this field if another field has the given value
+   when: only show this field if another field has the given value (or one of the given values)
    words: only show this field if the supply's name or type contains one of these words
    facet: the field offered as a second filter in the Supplies list. facet2: a further filter once that one is used */
 
@@ -12,7 +12,7 @@ const join = (...parts) => parts.filter(Boolean).join(' · ');
 // The big categories. cats: the kinds of supply offered when adding inside that craft.
 const CRAFTS = {
   'Ceramics': { icon: 'glaze', color: '#1b4838', ink: 'var(--on-tile)', cats: ['glaze', 'clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /ceramic|pottery/i },
-  'Fiber arts': { icon: 'yarn', color: '#e34a6f', ink: 'var(--on-tile)', cats: ['yarn', 'tools', 'glue', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
+  'Fiber arts': { icon: 'yarn', color: '#e34a6f', ink: 'var(--on-tile)', cats: ['yarn', 'patterns', 'tools', 'glue', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
   'Sewing': { icon: 'fabric', color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['fabric', 'patterns', 'tools', 'glue', 'kits'], like: /sew|quilt|stitch|embroider/i },
   'Painting': { icon: 'paint', color: '#119822', ink: 'var(--on-tile)', cats: ['paint', 'tools', 'glue', 'kits'], like: /paint/i },
   'Polymer clay': { icon: 'clay', color: '#7ac74f', ink: 'var(--on-pale)', cats: ['clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /polymer/i },
@@ -21,18 +21,20 @@ const CRAFTS = {
   'Paper crafts': { icon: 'stamps', color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['stamps', 'cutters', 'tools', 'glue', 'kits'], like: /stamp|card|paper|scrapbook/i },
   'Vinyl': { icon: 'vinyl', color: '#119822', ink: 'var(--on-tile)', cats: ['vinyl', 'tools', 'glue', 'kits'], like: /vinyl|cricut|silhouette|iron.?on/i },
   // holds: every supply of this kind is here, whatever crafts it is also tagged with.
-  'Tools': { icon: 'tools', color: '#7ac74f', ink: 'var(--on-pale)', cats: ['tools'], holds: 'tools' },
-  'Glue and tape': { icon: 'glue', color: '#1b4838', ink: 'var(--on-tile)', cats: ['glue'], holds: 'glue' },
-  'Project kits': { icon: 'kits', color: '#e34a6f', ink: 'var(--on-tile)', cats: ['kits'], holds: 'kits' },
-  'Everything else': { icon: 'other', color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['other', 'stamps', 'cutters'] }
+  'Patterns': { icon: 'patterns', color: '#7ac74f', ink: 'var(--on-pale)', cats: ['patterns'], holds: 'patterns' },
+  'Tools': { icon: 'tools', color: '#1b4838', ink: 'var(--on-tile)', cats: ['tools'], holds: 'tools' },
+  'Glue and tape': { icon: 'glue', color: '#e34a6f', ink: 'var(--on-tile)', cats: ['glue'], holds: 'glue' },
+  'Project kits': { icon: 'kits', color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['kits'], holds: 'kits' },
+  'Everything else': { icon: 'other', color: '#119822', ink: 'var(--on-tile)', cats: ['other', 'stamps', 'cutters'] }
 };
-const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Paper crafts', vinyl: 'Vinyl' };
+const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', stamps: 'Paper crafts', vinyl: 'Vinyl' };
 // Crafts a supply can be tagged with. The ones with holds, and Everything else, are not crafts.
 const REST = 'Everything else';
 const CRAFT_TAGS = Object.keys(CRAFTS).filter(k => k !== REST && !CRAFTS[k].holds);
 function craftOf(i) {
   if (CAT_CRAFT[i.cat]) return CAT_CRAFT[i.cat];
   if (i.cat === 'clay') return i.kind === 'Ceramic' ? 'Ceramics' : 'Polymer clay';
+  if (i.cat === 'patterns') return /knit|crochet/i.test(i.kind) ? 'Fiber arts' : i.kind === 'Other' ? '' : 'Sewing';
   const words = i.craft || i.group || '';
   return CRAFT_TAGS.find(k => k === words) || CRAFT_TAGS.find(k => CRAFTS[k].like.test(words)) || '';
 }
@@ -42,7 +44,7 @@ function craftsOf(i) {
   const one = craftOf(i);
   return one ? [one] : [];
 }
-// Every big category a supply shows up in: its crafts, plus Tools, Glue and tape, or Project kits if it is one.
+// Every big category a supply shows up in: its crafts, plus Patterns, Tools, Glue and tape, or Project kits if it is one.
 function placesOf(i) {
   const own = Object.keys(CRAFTS).find(k => CRAFTS[k].holds === i.cat), all = craftsOf(i);
   if (own) all.push(own);
@@ -72,13 +74,17 @@ function needleName(i) {
 // The picture for a supply with no photo or color: see icons.js. Every kind of supply has one with its own name.
 const iconOf = i => i.cat === 'tools' && (i.needleType || NEEDLES.test(`${i.group || ''} ${i.name}`)) ? 'needles' : i.cat;
 
+const YARN_WEIGHTS = ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'];
+// Patterns saved before they had a craft were made for sewing, unless their own words say otherwise.
+const patternKind = i => { const t = [i.name, i.makes, i.notes].join(' '); return /crochet|amigurumi/i.test(t) ? 'Crochet' : /\bknit/i.test(t) ? 'Knitting' : /quilt/i.test(t) ? 'Quilting' : 'Sewing'; };
+
 const CATALOG = {
   yarn: {
     label: 'Yarn', color: '#e34a6f', unit: ['skein', 'skeins'], facet: 'weight', facet2: 'colorStyle',
     fields: [
       { k: 'colorStyle', label: 'Color style', type: 'select', opts: ['Solid', 'Heathered', 'Variegated', 'Self-striping', 'Gradient or ombre', 'Speckled', 'Tweed', 'Marled'] },
       { k: 'material', label: 'Material', type: 'suggest', opts: ['Acrylic', 'Wool', 'Merino', 'Cotton', 'Alpaca', 'Mohair', 'Silk', 'Linen', 'Bamboo', 'Nylon', 'Polyester', 'Chenille', 'Wool blend', 'Cotton blend'] },
-      { k: 'weight', label: 'Yarn weight', type: 'select', opts: ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'] },
+      { k: 'weight', label: 'Yarn weight', type: 'select', opts: YARN_WEIGHTS },
       { k: 'yardage', label: 'Yards per skein', type: 'number' },
       { k: 'grams', label: 'Grams per skein', type: 'number' },
       { k: 'dyeLot', label: 'Dye lot', type: 'text' },
@@ -174,16 +180,22 @@ const CATALOG = {
     line: i => join(i.kind === 'Interfacing' ? 'Interfacing' : i.material, i.pattern, i.attach, i.heft, i.width && i.width + ' in wide')
   },
   patterns: {
-    label: 'Patterns', color: '#7ac74f', unit: ['pattern', 'patterns'], facet: 'makes',
+    label: 'Patterns', color: '#7ac74f', unit: ['pattern', 'patterns'], facet: 'kind', facet2: 'makes',
     fields: [
-      { k: 'number', label: 'Pattern number', type: 'text' },
-      { k: 'makes', label: 'What it makes', type: 'suggest', opts: ['Dress', 'Top', 'Pants', 'Skirt', 'Outerwear', 'Kids', 'Costume', 'Bag', 'Quilt', 'Home', 'Toy', 'Accessory'] },
+      { k: 'kind', label: 'Pattern for', type: 'select', opts: ['Sewing', 'Knitting', 'Crochet', 'Quilting', 'Embroidery or cross stitch', 'Other'], def: 'Sewing' },
+      { k: 'makes', label: 'What it makes', type: 'suggest', opts: ['Dress', 'Top', 'Pants', 'Skirt', 'Outerwear', 'Sweater or cardigan', 'Hat', 'Scarf or shawl', 'Socks', 'Mittens or gloves', 'Blanket', 'Amigurumi', 'Baby', 'Kids', 'Costume', 'Bag', 'Quilt', 'Home', 'Toy', 'Accessory'] },
+      { k: 'number', label: 'Pattern number', type: 'text', when: ['kind', 'Sewing', 'Quilting'] },
       { k: 'sizes', label: 'Sizes', type: 'text' },
-      { k: 'format', label: 'Format', type: 'select', opts: ['Paper', 'PDF', 'Book or magazine'] },
-      { k: 'cut', label: 'Cut or uncut', type: 'select', opts: ['Uncut', 'Cut'] },
-      { k: 'needs', label: 'Fabric needed', type: 'text' }
+      { k: 'difficulty', label: 'Difficulty', type: 'select', opts: ['Beginner', 'Easy', 'Intermediate', 'Advanced'] },
+      { k: 'yarnWeight', label: 'Yarn weight', type: 'select', opts: YARN_WEIGHTS, when: ['kind', 'Knitting', 'Crochet'] },
+      { k: 'yarnNeeded', label: 'Yarn needed', type: 'text', when: ['kind', 'Knitting', 'Crochet'] },
+      { k: 'needle', label: 'Hook or needle size', type: 'text', when: ['kind', 'Knitting', 'Crochet'] },
+      { k: 'gauge', label: 'Gauge', type: 'text', when: ['kind', 'Knitting', 'Crochet'] },
+      { k: 'format', label: 'Format', type: 'select', opts: ['Paper', 'PDF', 'Website', 'Book or magazine'] },
+      { k: 'cut', label: 'Cut or uncut', type: 'select', opts: ['Uncut', 'Cut'], when: ['kind', 'Sewing', 'Quilting'] },
+      { k: 'needs', label: 'Fabric needed', type: 'text', when: ['kind', 'Sewing', 'Quilting'] }
     ],
-    line: i => join(i.makes, i.number && '#' + String(i.number).replace(/^#/, ''), i.sizes && 'Sizes ' + i.sizes, i.format, i.cut)
+    line: i => join(i.kind, i.makes, i.number && '#' + String(i.number).replace(/^#/, ''), i.sizes && 'Sizes ' + i.sizes, i.yarnWeight, i.format, i.cut)
   },
   vinyl: {
     label: 'Vinyl', color: '#119822', unit: ['piece', 'pieces'], facet: 'vinylType',

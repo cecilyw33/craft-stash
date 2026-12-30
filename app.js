@@ -33,7 +33,10 @@ function write(fn) {
   });
 }
 const readAll = s => ask(db.transaction(s).objectStore(s).getAll());
-async function reload() { for (const s of Object.keys(data)) data[s] = await readAll(s); }
+async function reload() {
+  for (const s of Object.keys(data)) data[s] = await readAll(s);
+  data.items.forEach(i => { if (i.cat === 'patterns' && !i.kind) i.kind = patternKind(i); });
+}
 async function commit(fn) {
   try { await write(fn); await reload(); return true; }
   catch (e) {
@@ -154,7 +157,7 @@ function vProjects() {
     ${groups.map(([s, ps]) => `<h2>${s}</h2><ul class="list">${ps.map(p => {
       const d = p.steps.filter(x => x.done).length;
       return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#7ac74f', projectIcon(p))}<span class="main"><span class="name">${esc(p.name)}</span>
-        <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span></span></button></li>`;
+        <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span>${p.next?.trim() && s !== 'Finished' ? `<span class="sub upnext">Next: ${esc(p.next.trim())}</span>` : ''}</span></button></li>`;
     }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
 }
 
@@ -283,7 +286,7 @@ function installNote() {
 async function showItem(id, back) {
   const i = item(id);
   if (!i) return leave();
-  const c = CATALOG[i.cat], used = data.projects.filter(p => p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
+  const c = CATALOG[i.cat], used = data.projects.filter(p => p.patternId === id || p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
   const facts = [
     ['Brand', i.brand], ['Color', i.colorName],
     ...c.fields.map(f => [f.label, f.type === 'crafts' ? craftsOf(i).join(', ') : i[f.k]]), ...(c.totals ? c.totals(i) : []),
@@ -297,7 +300,8 @@ async function showItem(id, back) {
       <div aria-live="polite"><b>${esc(tidy(num(i.qty)))}</b>${unit(i)}</div><button data-act="step" data-id="${esc(id)}" data-by="1" aria-label="One more">+</button></div>
       <label class="check"><input type="checkbox" data-change="low" data-id="${esc(id)}"${i.low ? ' checked' : ''}>Running low (adds it to Shopping)</label></div>
     ${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-    ${safeLink(i.link) ? `<a class="btn quiet wide" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open on ${esc(siteName(i.link))}</a>` : ''}
+    ${safeLink(i.link) ? `<a class="btn quiet wide" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open ${i.cat === 'patterns' ? 'pattern ' : ''}on ${esc(siteName(i.link))}</a>` : ''}
+    ${i.cat === 'patterns' ? `<button class="btn wide" data-act="startProject" data-id="${esc(id)}">Start a project with this</button>` : ''}
     ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}
     ${tried.length ? `<h2>Glaze tests</h2><ul class="list">${tried.map(testRow).join('')}</ul>` : ''}`, back);
   showItem.back = back;
@@ -313,10 +317,10 @@ function field(f, v, cat) {
   const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
     : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
     : `<input name="${f.k}" value="${esc(v)}" maxlength="200" autocomplete="off"${f.type === 'suggest' ? ` data-list="dl-${f.k}"` : ''}>${f.type === 'suggest' ? suggest('dl-' + f.k, [...f.opts, ...past]) : ''}`;
-  return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when[1])}"` : ''}${f.words ? ' data-words' : ''}><span>${f.label}</span>${ctl}</label>`;
+  return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when.slice(1).join('|'))}"` : ''}${f.words ? ' data-words' : ''}><span>${f.label}</span>${ctl}</label>`;
 }
 function applyWhen(form) {
-  form.querySelectorAll('[data-when]').forEach(el => { el.hidden = form.elements[el.dataset.when].value !== el.dataset.is; });
+  form.querySelectorAll('[data-when]').forEach(el => { el.hidden = !el.dataset.is.split('|').includes(form.elements[el.dataset.when].value); });
   if (formCtx.cat === 'tools') needleFields(form);
 }
 // Needles and hooks get extra boxes, sizes to pick from, and a name written from their details.
@@ -372,7 +376,7 @@ function itemForm(cat, i, back, note) {
   applyWhen($('#itemForm'));
 }
 // Fill in what we already know when adding from inside a craft.
-const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : !CRAFT_TAGS.includes(ui.craft) ? (CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [] } : {}) : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
+const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : !CRAFT_TAGS.includes(ui.craft) ? (CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [] } : {}) : cat === 'patterns' ? { kind: ui.craft === 'Fiber arts' ? 'Knitting' : 'Sewing' } : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft === 'Polymer clay' ? 'Polymer clay' : 'Polymer and ceramic clay' };
   openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}">${icon(k)}${k === 'tools' && ui.craft === 'Tools' ? 'Any other tool' : names[k] || CATALOG[k].label}</button>${k === 'tools' && ['', 'Fiber arts', 'Tools'].includes(ui.craft) ? `<button data-act="newItem" data-cat="tools" data-needles="1">${icon('needles')}Needles and hooks</button>` : ''}`).join('')}</div>`);
@@ -433,6 +437,7 @@ function counterHTML(p) {
   const c = p.counter || { n: 0, goal: '' };
   return `<h2>Row counter</h2><div class="note counter"><div aria-live="polite"><b id="rowN">${esc(c.n)}</b><span class="soft" id="rowGoal">${esc(goalText(c))}</span></div>
     <div class="keys"><button data-row="-1" ${at} aria-label="Back one row">−</button><button data-row="1" ${at} aria-label="Next row">+</button></div>
+    <label class="f next"><span>What's next</span><textarea data-next ${at} rows="2" maxlength="2000" placeholder="The next stitch or row, like k2, p2 to the end">${esc(p.next)}</textarea></label>
     <div class="goal"><label>Goal<input type="number" inputmode="numeric" min="0" step="1" value="${esc(c.goal)}" data-change="goal" ${at}></label><button class="btn quiet small" data-act="resetRows" ${at}>Start over</button></div></div>`;
 }
 const goalText = c => !num(c.goal) ? 'rows' : c.n >= num(c.goal) ? `Goal of ${c.goal} rows reached` : `of ${c.goal} rows`;
@@ -442,6 +447,12 @@ function countRow(id, by) {
   p.counter = { goal: '', ...p.counter, n: Math.max(0, num(p.counter?.n) + by) };
   $('#rowN').textContent = p.counter.n; $('#rowGoal').textContent = goalText(p.counter);
   write(s => s('projects').put(p)).catch(e => { console.error(e); toast('Your row count was not saved. Please try again.'); });
+}
+// Saved with every letter, so nothing is lost if the phone locks or the app closes mid-row.
+function saveNext(id, text) {
+  const p = project(id);
+  p.next = text;
+  write(s => s('projects').put(p)).catch(e => { console.error(e); toast('Your note was not saved. Please try again.'); });
 }
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
 // Accepts "ravelry.com/..." or a full address. Returns null if it isn't a web address.
@@ -453,8 +464,9 @@ function cleanLink(text) {
 }
 const siteName = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'the web'; } };
 function patternHTML(p) {
-  const pages = p.pattern || [], link = safeLink(p.link);
+  const pages = p.pattern || [], link = safeLink(p.link), own = p.patternId && item(p.patternId);
   return `<h2>Pattern</h2>
+    ${own ? `<ul class="list" style="margin-bottom:10px"><li><button class="row" data-act="openPattern" data-id="${esc(own.id)}" data-from="${esc(p.id)}">${itemMain(own)}</button></li></ul>` : ''}
     ${pages.length ? `<div class="pages">${pages.map((g, n) => `<button data-act="openPage" data-id="${esc(p.id)}" data-n="${n}"><img src="${esc(g.thumb)}" alt="Pattern page ${n + 1}"></button>`).join('')}</div>` : ''}
     ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open pattern on ${esc(siteName(link))}</a>
     <div class="linkkeys"><button class="btn quiet small" data-act="changeLink">Change link</button><button class="btn danger small" data-act="dropLink" data-id="${esc(p.id)}">Remove link</button></div>` : ''}
@@ -488,7 +500,7 @@ function supplyRow(p, s, n) {
       : `<input type="number" inputmode="decimal" min="0" step="any" value="${esc(s.amount)}" data-change="amount" ${at} aria-label="Amount needed"><span class="soft">${unit(i, s.amount)} needed</span><button class="btn small" data-act="take" ${at}>Use it</button>`}</div></li>`;
 }
 function projectForm(p, back) {
-  const isNew = !p.id;
+  const isNew = !p.id, mine = data.items.filter(i => i.cat === 'patterns').sort(byName);
   formPhoto = undefined; formCtx = { id: p.id };
   openSheet(`${bar(isNew ? 'New project' : 'Edit project', '<button form="projectForm" type="submit">Save</button>', 'Cancel')}
     <form id="projectForm" data-form="project" novalidate>
@@ -497,6 +509,7 @@ function projectForm(p, back) {
       <label class="f"><span>Craft</span><select name="craft">${options(PROJECT_CRAFTS, p.craft, 'Choose a craft')}</select></label>
       <div class="pair"><label class="f"><span>Status</span><select name="status">${options(PROJECT_STATUS, p.status || 'In progress')}</select></label>
       <label class="f"><span>Started</span><input type="date" name="started" value="${esc(isNew ? today() : p.started)}"></label></div>
+      ${mine.length ? `<label class="f"><span>Pattern from your stash</span><select name="patternId"><option value="">None</option>${mine.map(i => `<option value="${esc(i.id)}"${i.id === p.patternId ? ' selected' : ''}>${esc(i.name)} (${esc(i.kind.toLowerCase())})</option>`).join('')}</select></label>` : ''}
       <label class="f"><span>Pattern link</span><input name="link" type="url" inputmode="url" value="${esc(p.link)}" maxlength="2000" placeholder="https://" autocapitalize="off" autocomplete="off"></label>
       <label class="f"><span>Notes</span><textarea name="notes" maxlength="8000">${esc(p.notes)}</textarea></label>
       <button class="btn wide" type="submit">Save</button>
@@ -509,7 +522,9 @@ async function saveProject(form) {
   const link = cleanLink(el.link.value);
   if (link === null) { toast('That link does not look like a web address.'); el.link.focus(); return; }
   const old = formCtx.id ? project(formCtx.id) : { id: uid(), added: Date.now(), steps: [], supplies: [] };
-  const next = { ...old, name, link, craft: el.craft.value, status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
+  // A pattern from the stash brings its link along, unless the project already has one.
+  const patternId = el.patternId?.value || '', own = item(patternId);
+  const next = { ...old, name, patternId, link: link || (patternId !== (old.patternId || '') && safeLink(own?.link)) || '', craft: el.craft.value, status: el.status.value, started: el.started.value, notes: el.notes.value.trim(), thumb: formPhoto === undefined ? old.thumb : formPhoto?.thumb };
   if (await commit(s => { s('projects').put(next); savePhoto(s, next.id); })) { dirty = false; showProject(next.id); }
 }
 // Change a copy of the project, save it, then redraw in place.
@@ -633,6 +648,11 @@ const acts = {
   },
   clearShop: async () => { await commit(s => data.shop.filter(x => x.done).forEach(x => s('shop').delete(x.id))); render(); },
   newProject: () => projectForm({}),
+  startProject: el => {
+    const i = item(el.dataset.id), back = showItem.back, craft = i.kind.startsWith('Embroidery') ? 'Embroidery' : i.kind;
+    projectForm({ name: i.name, craft: craft === 'Other' ? '' : craft, link: i.link, patternId: i.id }, () => showItem(i.id, back));
+  },
+  openPattern: el => { const from = el.dataset.from; return showItem(el.dataset.id, () => showProject(from)); },
   openProject: el => showProject(el.dataset.id),
   editProject: el => projectForm(project(el.dataset.id), () => showProject(el.dataset.id)),
   deleteProject: async el => {
@@ -713,6 +733,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { ui.q = t.value; results(); }
   if (t.id === 'testQ') { ui.testQ = t.value; testResults(); }
+  if (t.matches('[data-next]')) saveNext(t.dataset.id, t.value);
   if (t.id === 'pickQ') pickSupply.draw(t.value.trim());
   if (t.type === 'color') { t.classList.remove('unset'); nextColor(t.closest('.colors')); }
   if (t.closest('#itemForm, #projectForm, #testForm')) dirty = true;
