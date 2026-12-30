@@ -1,7 +1,7 @@
 'use strict';
 /* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
 
-const APP = 18; // the same number as VERSION in sw.js, shown in Settings
+const APP = 19; // the same number as VERSION in sw.js, shown in Settings
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -62,10 +62,12 @@ function toast(msg) {
 }
 const isLow = i => !!i.low || (num(i.qty) <= 0 && !['kits', 'patterns'].includes(i.cat));
 const unit = (i, n = i.qty) => CATALOG[i.cat].unit[num(n) === 1 ? 0 : 1];
-const swatch = (o, color) => o.thumb
+const icon = name => `<img class="icon" src="icons/${name}.svg" alt="">`;
+const swatch = (o, color, pic) => o.thumb
   ? `<img class="sw" src="${esc(o.thumb)}" alt="">`
+  : pic && !o.hex ? `<span class="sw pic">${icon(pic)}</span>`
   : `<span class="sw ${o.hex ? '' : 'blank'}" style="--c:${esc(o.hex || color || '#888')}"></span>`;
-const itemMain = i => `${swatch(i, CATALOG[i.cat].color)}<span class="main"><span class="name">${esc(i.name)}</span>
+const itemMain = i => `${swatch(i, CATALOG[i.cat].color, iconOf(i))}<span class="main"><span class="name">${esc(i.name)}</span>
   <span class="sub" style="display:block">${esc(join(i.brand, i.colorName, CATALOG[i.cat].line(i)))}</span>${isLow(i) ? '<span class="low">Running low</span>' : ''}</span>`;
 const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="${esc(i.id)}">${itemMain(i)}
   <span class="count">${esc(tidy(num(i.qty)))}<small>${unit(i)}</small></span></button></li>`;
@@ -119,7 +121,7 @@ function vSupplies() {
     <div class="head">${home ? '<img class="logo" src="logo.svg" alt="">' : ''}<h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}${home ? backupNote() : ''}
     ${pool.length ? `<input type="search" id="q" placeholder="Search ${ui.craft ? esc(ui.craft.toLowerCase()) : 'all supplies'}" aria-label="Search" value="${esc(ui.q)}" autocomplete="off">` : ''}
-    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => placesOf(i).includes(k)).length}</span></button>`).join('')}
+    ${home ? `<div class="crafts">${Object.entries(CRAFTS).map(([k, c]) => `<button data-act="craft" data-craft="${k}" style="--c:${c.color};--i:${c.ink}"><b>${k}</b><span>${data.items.filter(i => placesOf(i).includes(k)).length}</span>${icon(c.icon)}</button>`).join('')}
       ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
     : pool.length ? `${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${pool.length}</button>
     ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(pool, k)}</button>`).join('')}</div>` : ''}
@@ -144,7 +146,7 @@ function vProjects() {
   view.innerHTML = `<div class="head"><h1>Projects</h1><button class="btn" data-act="newProject">New project</button></div>
     ${groups.map(([s, ps]) => `<h2>${s}</h2><ul class="list">${ps.map(p => {
       const d = p.steps.filter(x => x.done).length;
-      return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#7ac74f')}<span class="main"><span class="name">${esc(p.name)}</span>
+      return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#7ac74f', projectIcon(p))}<span class="main"><span class="name">${esc(p.name)}</span>
         <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span></span></button></li>`;
     }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
 }
@@ -153,7 +155,7 @@ function vProjects() {
 const glazeLabel = i => i.name + (i.brand ? ` (${i.brand})` : '');
 const layerName = l => { const i = item(l.itemId); return i ? glazeLabel(i) : l.name; };
 const layerText = l => layerName(l) + (num(l.coats) ? ` × ${tidy(num(l.coats))}` : '');
-const testRow = t => `<li><button class="row" data-act="openTest" data-id="${esc(t.id)}">${swatch(t, CATALOG.glaze.color)}<span class="main"><span class="name">${esc(t.name)}</span>
+const testRow = t => `<li><button class="row" data-act="openTest" data-id="${esc(t.id)}">${swatch(t, CATALOG.glaze.color, 'glaze')}<span class="main"><span class="name">${esc(t.name)}</span>
   <span class="sub" style="display:block">${esc(t.layers.map(layerText).join(' + '))}</span><span class="sub" style="display:block">${esc(join(t.cone, t.clay, t.result))}</span></span></button></li>`;
 function vTests() {
   view.innerHTML = `<button class="up" data-act="craft" data-craft="Ceramics">‹ Ceramics</button><div class="head"><h1>Glaze log</h1><button class="btn" data-act="newTest">Add test</button></div>
@@ -359,7 +361,7 @@ function itemForm(cat, i, back, note) {
 const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : !CRAFT_TAGS.includes(ui.craft) ? (CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [] } : {}) : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft === 'Polymer clay' ? 'Polymer clay' : 'Polymer and ceramic clay' };
-  openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${k === 'tools' && ui.craft === 'Tools' ? 'Any other tool' : names[k] || CATALOG[k].label}</button>${k === 'tools' && ['', 'Fiber arts', 'Tools'].includes(ui.craft) ? `<button data-act="newItem" data-cat="tools" data-needles="1" style="--c:${CATALOG.tools.color}"><i></i>Needles and hooks</button>` : ''}`).join('')}</div>`);
+  openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}">${icon(k)}${k === 'tools' && ui.craft === 'Tools' ? 'Any other tool' : names[k] || CATALOG[k].label}</button>${k === 'tools' && ['', 'Fiber arts', 'Tools'].includes(ui.craft) ? `<button data-act="newItem" data-cat="tools" data-needles="1">${icon('needles')}Needles and hooks</button>` : ''}`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {
   if (formPhoto === null) store('photos').delete(id);
@@ -408,6 +410,7 @@ async function showProject(id) {
     ${p.supplies.length ? `<ul class="list">${p.supplies.map((s, n) => supplyRow(p, s, n)).join('')}</ul>` : '<p class="soft">Link supplies from your stash. When you use one, its amount is subtracted for you.</p>'}
     <button class="btn quiet wide" data-act="pickSupply" data-id="${esc(id)}">Add a supply from your stash</button>`);
 }
+const projectIcon = p => Object.values(CRAFTS).find(c => c.like?.test(p.craft || ''))?.icon;
 const usesRows = p => p.counter || /knit|crochet|yarn|loom|weav/i.test(p.craft || '');
 function counterHTML(p) {
   const at = `data-id="${esc(p.id)}"`;
@@ -464,7 +467,7 @@ function supplyRow(p, s, n) {
   const i = item(s.itemId), at = `data-id="${esc(p.id)}" data-n="${n}"`;
   if (!i) return `<li class="supply"><div class="row"><span class="main"><span class="name">${esc(s.name)}</span><span class="sub" style="display:block">No longer in your stash</span></span><button class="x" data-act="dropSupply" ${at} aria-label="Remove supply">×</button></div></li>`;
   const used = s.taken != null, short = !used && num(s.amount) > num(i.qty);
-  return `<li class="supply"><div class="row">${swatch(i, CATALOG[i.cat].color)}<span class="main"><span class="name">${esc(i.name)}</span>
+  return `<li class="supply"><div class="row">${swatch(i, CATALOG[i.cat].color, iconOf(i))}<span class="main"><span class="name">${esc(i.name)}</span>
     <span class="sub" style="display:block">${esc(tidy(num(i.qty)))} ${unit(i)} in stash</span>${short ? '<span class="low">Not enough in stash</span>' : ''}</span><button class="x" data-act="dropSupply" ${at} aria-label="Remove ${esc(i.name)} from project">×</button></div>
     <div class="amt">${used ? `<span class="soft">Used ${esc(tidy(s.taken))} ${unit(i, s.taken)}</span><button class="btn quiet small" data-act="untake" ${at}>Put back</button>`
       : `<input type="number" inputmode="decimal" min="0" step="any" value="${esc(s.amount)}" data-change="amount" ${at} aria-label="Amount needed"><span class="soft">${unit(i, s.amount)} needed</span><button class="btn small" data-act="take" ${at}>Use it</button>`}</div></li>`;

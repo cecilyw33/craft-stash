@@ -226,7 +226,7 @@ async function finishImport(form) {
 }
 function importKinds() {
   openSheet(`${bar('What kind of supply is it?', undefined, 'Back')}<p class="soft">${esc(importing.p.title || siteName(importing.link))}</p>
-    <div class="cats">${Object.keys(CATALOG).map(k => `<button data-act="importKind" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${CATALOG[k].label}</button>`).join('')}</div>`, pickCategory);
+    <div class="cats">${Object.keys(CATALOG).map(k => `<button data-act="importKind" data-cat="${k}">${icon(k)}${CATALOG[k].label}</button>`).join('')}</div>`, pickCategory);
 }
 // The color, size and so on that was picked, leaving out options that say nothing ("One size", "Ships now").
 const choicesOf = (p, v) => p.options.map((o, n) => ({ name: o.name, value: v?.picks[n] || '', only: o.values.length < 2 }))
