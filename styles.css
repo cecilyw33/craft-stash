@@ -137,9 +137,15 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .f { display: block; margin: 0 0 14px; }
 .f > span { display: block; font-size: .9375rem; font-weight: 600; margin-bottom: 5px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
-.color { display: flex; gap: 8px; }
-.color input[type=color] { width: 56px; flex: none; padding: 4px; }
-.color input[type=color].unset { opacity: .35; }
+.colors { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pick { position: relative; display: flex; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.pick input { width: 52px; height: 46px; padding: 5px; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.pick button { width: 40px; min-height: 46px; color: var(--soft); font-size: 1.25rem; }
+.pick input:focus-visible, .pick button:focus-visible { outline-offset: -3px; }
+.pick.plus button { display: none; }
+.pick .unset { opacity: 0; }
+.pick.plus::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.5rem; color: var(--soft); pointer-events: none; }
+.pick.plus:focus-within { outline: 3px solid var(--accent); }
 .check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .check input { width: 24px; height: 24px; min-height: 0; flex: none; accent-color: var(--accent); }
 .photo { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
@@ -149,6 +155,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .photo label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .hero { width: 100%; height: 220px; border-radius: 18px; background: var(--c); object-fit: contain; margin-bottom: 14px; display: block; }
+.hero.flat.slim { height: 28px; border-radius: 10px; }
 .hero.flat { height: 88px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
 .stepper { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px; }
 .stepper button { width: 52px; height: 52px; border-radius: 16px; font-size: 1.625rem; background: var(--bg); border: 1px solid var(--line); }

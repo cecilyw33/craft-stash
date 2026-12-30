@@ -73,6 +73,8 @@ function importFields(cat, p, choice) {
   if (cat === 'yarn' || cat === 'fabric') set('material', fiberContent(p.body));
   if (cat === 'yarn') {
     set('weight', yarnWeight(p));
+    const about = head + ' \n ' + p.tags;
+    set('colorStyle', /self[ -]?strip/i.test(about) ? 'Self-striping' : /ombr[eé]|gradient/i.test(about) ? 'Gradient or ombre' : /variegated|multi-?colou?r/i.test(about) ? 'Variegated' : /speckle/i.test(about) ? 'Speckled' : /heather/i.test(about) ? 'Heathered' : /tweed/i.test(about) ? 'Tweed' : /marled/i.test(about) ? 'Marled' : '');
     const yd = first(/(\d[\d,]*(?:\.\d+)?)\s?(?:yds?|yards?)\b/i, p.title, p.body), m = first(/(\d{2,4})\s?(?:m|meters|metres)\b/i, p.title, p.body);
     set('yardage', yd ? Number(yd[1].replace(/,/g, '')) : m ? Math.round(m[1] * 1.0936) : '');
     set('grams', first(/(\d{2,4}(?:\.\d+)?)\s?(?:g|grams?)\b/i, picked, p.title, p.body)?.[1]);

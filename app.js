@@ -1,7 +1,7 @@
 'use strict';
 /* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
 
-const APP = 19; // the same number as VERSION in sw.js, shown in Settings
+const APP = 20; // the same number as VERSION in sw.js, shown in Settings
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -62,10 +62,17 @@ function toast(msg) {
 }
 const isLow = i => !!i.low || (num(i.qty) <= 0 && !['kits', 'patterns'].includes(i.cat));
 const unit = (i, n = i.qty) => CATALOG[i.cat].unit[num(n) === 1 ? 0 : 1];
+// A supply can have several colors. hex is the first one, and hexes lists them all when there is more than one.
+const MAX_COLORS = 8;
+const colorsOf = o => o.hexes?.length ? o.hexes : o.hex ? [o.hex] : [];
+const paint = o => {
+  const c = colorsOf(o), at = n => tidy(n * 100 / c.length) + '%';
+  return c.length < 2 ? c[0] || '' : `linear-gradient(135deg, ${c.map((x, n) => `${x} ${at(n)} ${at(n + 1)}`).join(', ')})`;
+};
 const swatch = (o, color, pic) => o.thumb
   ? `<img class="sw" src="${esc(o.thumb)}" alt="">`
   : pic && !o.hex ? `<span class="sw pic">${icon(pic)}</span>`
-  : `<span class="sw ${o.hex ? '' : 'blank'}" style="--c:${esc(o.hex || color || '#888')}"></span>`;
+  : `<span class="sw ${o.hex ? '' : 'blank'}" style="--c:${esc(paint(o) || color || '#888')}"></span>`;
 const itemMain = i => `${swatch(i, CATALOG[i.cat].color, iconOf(i))}<span class="main"><span class="name">${esc(i.name)}</span>
   <span class="sub" style="display:block">${esc(join(i.brand, i.colorName, CATALOG[i.cat].line(i)))}</span>${isLow(i) ? '<span class="low">Running low</span>' : ''}</span>`;
 const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="${esc(i.id)}">${itemMain(i)}
@@ -73,7 +80,7 @@ const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="
 const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
   [...new Set(sel ? [...list, sel] : list)].map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 const matches = (i, q) => {
-  const hay = [CATALOG[i.cat].label, ...placesOf(i), i.name, i.brand, i.colorName, i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
+  const hay = [CATALOG[i.cat].label, ...placesOf(i), i.name, i.brand, i.colorName, i.hexes?.length > 1 ? 'multicolor multi-color multicolored' : '', i.location, i.notes, ...CATALOG[i.cat].fields.map(f => i[f.k])].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -81,8 +88,9 @@ function hue(i) {
   if (!i.hex) return 999;
   const [r, g, b] = [1, 3, 5].map(n => parseInt(i.hex.slice(n, n + 2), 16) / 255);
   const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
-  if (d < .08) return 400 + (1 - mx) * 100; // grays after colors, light to dark
-  return ((mx === r ? (g - b) / d + 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) * 60;
+  if (d < .08 && !(i.hexes?.length > 1)) return 400 + (1 - mx) * 100; // grays after colors, light to dark
+  const turn = ((mx === r ? (g - b) / d + 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) * 60;
+  return i.hexes?.length > 1 ? 361 + turn / 10 : turn; // several colors: together, after the single colors
 }
 
 function openSheet(html, back) {
@@ -283,7 +291,7 @@ async function showItem(id, back) {
   ].filter(f => f && f[1]);
   const photo = i.thumb && (await getPhoto(id) || i.thumb);
   openSheet(`${bar(c.label, `<button data-act="edit" data-id="${esc(id)}">Edit</button>`, back ? 'Back' : 'Close')}
-    ${photo ? `<img class="hero" style="--c:var(--card)" src="${esc(photo)}" alt="Photo of ${esc(i.name)}">` : i.hex ? `<div class="hero flat" style="--c:${esc(i.hex)}"></div>` : ''}
+    ${photo ? `<img class="hero" style="--c:var(--card)" src="${esc(photo)}" alt="Photo of ${esc(i.name)}">` : ''}${i.hex ? `<div class="hero flat${photo ? ' slim' : ''}" style="--c:${esc(paint(i))}"></div>` : ''}
     <h1>${esc(i.name)}</h1>
     <div class="note" style="margin-top:14px"><div class="stepper"><button data-act="step" data-id="${esc(id)}" data-by="-1" aria-label="One less">−</button>
       <div aria-live="polite"><b>${esc(tidy(num(i.qty)))}</b>${unit(i)}</div><button data-act="step" data-id="${esc(id)}" data-by="1" aria-label="One more">+</button></div>
@@ -332,6 +340,13 @@ function needleFields(form) {
   if (name) { el.name.value = name; form.dataset.autoName = name; }
 }
 
+// Color boxes: one for each color, then an empty one with a plus for adding another.
+const colorPick = hex => `<span class="pick${hex ? '' : ' plus'}"><input type="color" name="hex" class="${hex ? '' : 'unset'}" value="${esc(hex || '#888888')}" aria-label="${hex ? 'Change this color' : 'Add a color'}"><button type="button" data-act="dropColor" aria-label="Remove this color">×</button></span>`;
+function nextColor(box) {
+  const all = [...box.querySelectorAll('[name=hex]')];
+  all.forEach(x => { if (!x.classList.contains('unset')) { x.setAttribute('aria-label', 'Change this color'); x.parentElement.classList.remove('plus'); } });
+  if (all.length < MAX_COLORS && !all.some(x => x.classList.contains('unset'))) box.insertAdjacentHTML('beforeend', colorPick(''));
+}
 function itemForm(cat, i, back, note) {
   const c = CATALOG[cat], isNew = !i.id;
   formPhoto = undefined; formCtx = { cat, id: i.id, back };
@@ -344,7 +359,7 @@ function itemForm(cat, i, back, note) {
         <label class="f"><span>${c.unit[1][0].toUpperCase() + c.unit[1].slice(1)} you have</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.qty ?? 1)}"></label>
         <label class="f"><span>Brand</span><input name="brand" value="${esc(i.brand)}" maxlength="200" data-list="dl-brand" autocomplete="off"></label>
       </div>
-      <div class="f"><span id="colorLabel">Color</span><div class="color"><input type="color" name="hex" class="${i.hex ? '' : 'unset'}" value="${esc(i.hex || '#888888')}" aria-label="Pick a color swatch"><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div></div>
+      <div class="f"><span id="colorLabel">Colors</span><div class="colors">${[...colorsOf(i), ...(colorsOf(i).length < MAX_COLORS ? [''] : [])].map(colorPick).join('')}</div><input name="colorName" value="${esc(i.colorName)}" maxlength="200" placeholder="Color name" aria-labelledby="colorLabel" autocomplete="off"></div>
       ${c.fields.map(f => field(f, f.type === 'crafts' && !isNew ? craftsOf(i) : i[f.k] ?? f.def ?? '', cat)).join('')}
       <label class="f"><span>Where it's stored</span><input name="location" value="${esc(i.location)}" maxlength="200" data-list="dl-loc" autocomplete="off"></label>
       <label class="f"><span>Shop link</span><input name="link" inputmode="url" value="${esc(i.link)}" maxlength="4000" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
@@ -378,14 +393,15 @@ async function saveItem(form, more) {
   const old = id ? item(id) : { id: uid(), added: Date.now() };
   const next = { id: old.id, added: old.added, cat, name, qty: num(el.qty.value), low: el.low.checked, link };
   for (const k of ['brand', 'colorName', 'location', 'notes']) next[k] = el[k].value.trim();
-  next.hex = el.hex.classList.contains('unset') ? '' : el.hex.value;
+  const colors = [...form.querySelectorAll('[name=hex]:not(.unset)')].map(x => x.value);
+  next.hex = colors[0] || ''; next.hexes = colors.length > 1 ? colors : undefined;
   for (const f of c.fields) if (f.type === 'crafts') next.crafts = [...form.querySelectorAll('[name=crafts]:checked')].map(x => x.value);
     else if (!el[f.k].closest('[hidden]')) next[f.k] = el[f.k].value.trim();
   next.thumb = formPhoto === undefined ? old.thumb : formPhoto?.thumb;
   if (!await commit(s => { s('items').put(next); savePhoto(s, next.id); })) return;
   dirty = false;
   if (more) {
-    const like = { ...next, id: undefined, name: '', colorName: '', hex: '', thumb: undefined, notes: '', low: false, qty: 1, code: '', dyeLot: '', link: '' };
+    const like = { ...next, id: undefined, name: '', colorName: '', hex: '', hexes: undefined, thumb: undefined, notes: '', low: false, qty: 1, code: '', dyeLot: '', link: '' };
     itemForm(cat, like, back); toast(`${name} saved`); $('#itemForm').elements.name.focus();
   } else if (id) showItem(id, showItem.back);
   else { dlg.close(); render(); toast(`${name} saved`); }
@@ -552,7 +568,7 @@ async function backup() {
 function checkBackup(b) {
   if (b && b.tests === undefined) b.tests = []; // backups made before the glaze log
   const ok = b && b.app === 'craft-stash' && b.version === 1 && STORES.every(s => Array.isArray(b[s]) && b[s].every(r => r && typeof r.id === 'string'))
-    && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (i.crafts === undefined || Array.isArray(i.crafts)) && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)))
+    && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (i.crafts === undefined || Array.isArray(i.crafts)) && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)) && (i.hexes === undefined || (Array.isArray(i.hexes) && i.hexes.length <= MAX_COLORS && i.hexes.every(h => /^#[0-9a-f]{6}$/i.test(h)))))
     && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies) && (p.pattern === undefined || Array.isArray(p.pattern)))
     && b.tests.every(t => typeof t.name === 'string' && Array.isArray(t.layers));
   if (!ok) throw new Error('not a backup');
@@ -601,6 +617,11 @@ const acts = {
     const i = item(el.dataset.id);
     if (!confirm(`Delete ${i.name}? This can't be undone.`)) return;
     if (await commit(s => { s('items').delete(i.id); s('photos').delete(i.id); })) { dlg.close(); render(); toast(`${i.name} deleted`); }
+  },
+  dropColor: el => {
+    const box = el.closest('.colors');
+    el.closest('.pick').remove(); nextColor(box); dirty = true;
+    box.querySelector('.pick:last-child input').focus();
   },
   dropPhoto: () => { formPhoto = null; dirty = true; $('#photoBox').innerHTML = photoInner(); },
   restock: async el => {
@@ -693,7 +714,7 @@ document.addEventListener('input', e => {
   if (t.id === 'q') { ui.q = t.value; results(); }
   if (t.id === 'testQ') { ui.testQ = t.value; testResults(); }
   if (t.id === 'pickQ') pickSupply.draw(t.value.trim());
-  if (t.type === 'color') t.classList.remove('unset');
+  if (t.type === 'color') { t.classList.remove('unset'); nextColor(t.closest('.colors')); }
   if (t.closest('#itemForm, #projectForm, #testForm')) dirty = true;
 });
 document.addEventListener('change', async e => {

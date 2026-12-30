@@ -74,8 +74,9 @@ const iconOf = i => i.cat === 'tools' && (i.needleType || NEEDLES.test(`${i.grou
 
 const CATALOG = {
   yarn: {
-    label: 'Yarn', color: '#e34a6f', unit: ['skein', 'skeins'], facet: 'weight',
+    label: 'Yarn', color: '#e34a6f', unit: ['skein', 'skeins'], facet: 'weight', facet2: 'colorStyle',
     fields: [
+      { k: 'colorStyle', label: 'Color style', type: 'select', opts: ['Solid', 'Heathered', 'Variegated', 'Self-striping', 'Gradient or ombre', 'Speckled', 'Tweed', 'Marled'] },
       { k: 'material', label: 'Material', type: 'suggest', opts: ['Acrylic', 'Wool', 'Merino', 'Cotton', 'Alpaca', 'Mohair', 'Silk', 'Linen', 'Bamboo', 'Nylon', 'Polyester', 'Chenille', 'Wool blend', 'Cotton blend'] },
       { k: 'weight', label: 'Yarn weight', type: 'select', opts: ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'] },
       { k: 'yardage', label: 'Yards per skein', type: 'number' },
@@ -83,7 +84,7 @@ const CATALOG = {
       { k: 'dyeLot', label: 'Dye lot', type: 'text' },
       { k: 'needle', label: 'Hook or needle size', type: 'text' }
     ],
-    line: i => join(i.material, i.weight, i.yardage && tidy(num(i.yardage) * num(i.qty)) + ' yd'),
+    line: i => join(i.colorStyle !== 'Solid' && i.colorStyle, i.material, i.weight, i.yardage && tidy(num(i.yardage) * num(i.qty)) + ' yd'),
     totals: i => [
       i.yardage && ['Total yardage', tidy(num(i.yardage) * num(i.qty)) + ' yd'],
       i.grams && ['Total weight', tidy(num(i.grams) * num(i.qty)) + ' g']
