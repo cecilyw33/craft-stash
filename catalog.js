@@ -72,7 +72,8 @@ function needleName(i) {
 }
 
 // The picture for a supply with no photo or color: see icons.js. Every kind of supply has one with its own name.
-const iconOf = i => i.cat === 'tools' && (i.needleType || NEEDLES.test(`${i.group || ''} ${i.name}`)) ? 'needles' : i.cat;
+const isNeedle = i => i.cat === 'tools' && !!(i.needleType || NEEDLES.test(`${i.group || ''} ${i.name}`));
+const iconOf = i => isNeedle(i) ? 'needles' : i.cat;
 
 const YARN_WEIGHTS = ['0 Lace', '1 Fingering', '2 Sport', '3 DK', '4 Worsted', '5 Bulky', '6 Super bulky', '7 Jumbo'];
 // Patterns saved before they had a craft were made for sewing, unless their own words say otherwise.

@@ -181,6 +181,11 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; white-space: pre-wra
 .counter .keys button { min-height: 76px; border-radius: 16px; font-size: 2rem; font-weight: 700; background: var(--bg); border: 1px solid var(--line); }
 .counter .keys button + button { background: linear-gradient(var(--tile-dim), var(--tile-dim)) var(--forest); color: var(--on-tile); border: 0; }
 .upnext { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextup { text-align: left; margin: 14px 0; padding: 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.nextup p { margin: 6px 0; font-size: 1.15rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.using { display: block; font-weight: 600; }
+.enough { font-size: .9rem; font-weight: 700; color: var(--accent); }
+.counter > .btn { margin-bottom: 14px; }
 .counter .next { text-align: left; }
 .counter .next textarea { min-height: 76px; }
 .counter .goal { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

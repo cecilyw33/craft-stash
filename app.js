@@ -77,7 +77,7 @@ const swatch = (o, color, pic) => o.thumb
   : pic && !o.hex ? `<span class="sw pic">${icon(pic)}</span>`
   : `<span class="sw ${o.hex ? '' : 'blank'}" style="--c:${esc(paint(o) || color || '#888')}"></span>`;
 const itemMain = i => `${swatch(i, CATALOG[i.cat].color, iconOf(i))}<span class="main"><span class="name">${esc(i.name)}</span>
-  <span class="sub" style="display:block">${esc(join(i.brand, i.colorName, CATALOG[i.cat].line(i)))}</span>${isLow(i) ? '<span class="low">Running low</span>' : ''}</span>`;
+  <span class="sub" style="display:block">${esc(join(i.brand, i.colorName, CATALOG[i.cat].line(i)))}</span>${inUse(i) ? `<span class="sub using">${esc(inUse(i))}</span>` : ''}${isLow(i) ? '<span class="low">Running low</span>' : ''}</span>`;
 const itemRow = (i, act) => `<li><button class="row" data-act="${act}" data-id="${esc(i.id)}">${itemMain(i)}
   <span class="count">${esc(tidy(num(i.qty)))}<small>${unit(i)}</small></span></button></li>`;
 const options = (list, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') +
@@ -157,7 +157,7 @@ function vProjects() {
     ${groups.map(([s, ps]) => `<h2>${s}</h2><ul class="list">${ps.map(p => {
       const d = p.steps.filter(x => x.done).length;
       return `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}">${swatch(p, '#7ac74f', projectIcon(p))}<span class="main"><span class="name">${esc(p.name)}</span>
-        <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span>${p.next?.trim() && s !== 'Finished' ? `<span class="sub upnext">Next: ${esc(p.next.trim())}</span>` : ''}</span></button></li>`;
+        <span class="sub" style="display:block">${esc(join(p.craft, p.steps.length && `${d} of ${p.steps.length} steps done`, p.supplies.length && `${p.supplies.length} ${p.supplies.length === 1 ? 'supply' : 'supplies'}`))}</span>${s !== 'Finished' && nextLine(p) ? `<span class="sub upnext">Next: ${esc(nextLine(p))}</span>` : ''}</span></button></li>`;
     }).join('')}</ul>`).join('') || '<div class="empty"><strong>No projects yet</strong>Start one to list its steps and the supplies it uses.</div>'}`;
 }
 
@@ -283,10 +283,29 @@ function installNote() {
 }
 
 /* ---------- supply: detail and form ---------- */
+// How many yards a pattern needs, from text like "400 yards" or "350 (400, 450) m". Several sizes: the largest.
+function yardsNeeded(text) {
+  const t = String(text || ''), found = [];
+  for (const m of t.matchAll(/((?:\d[\d,.]*[\s()\[\]\-–—,\/:]*(?:to\s+)?)+)(yds?|yards?|m|met(?:er|re)s?)\b/gi))
+    for (const n of m[1].match(/\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:\.\d+)?/g) || []) found.push(Number(n.replace(/,/g, '')) * (/^m/i.test(m[2]) ? 1.0936 : 1));
+  if (!found.length && /^\s*\d[\d,]*\s*$/.test(t)) found.push(Number(t.replace(/\D/g, '')));
+  return found.length ? Math.ceil(Math.max(...found)) : 0;
+}
+function yarnCheck(i) {
+  if (i.cat !== 'patterns' || !/Knitting|Crochet/.test(i.kind)) return '';
+  if (!i.yarnWeight) return '<h2>Do I have enough yarn?</h2><p class="soft">Tap Edit and choose a yarn weight to see which of your yarns could work.</p>';
+  const need = yardsNeeded(i.yarnNeeded);
+  const list = data.items.filter(y => y.cat === 'yarn' && y.weight === i.yarnWeight && num(y.qty) > 0).map(y => ({ y, have: Math.floor(num(y.yardage) * num(y.qty)) }))
+    .sort((a, b) => b.have - a.have || byName(a.y, b.y));
+  const says = have => !have ? 'Add its yards per skein to check' : !need ? `${have} yards` : have >= need ? `Enough: you have ${have} yards` : `${need - have} yards short: you have ${have}`;
+  const planned = y => data.projects.filter(p => p.status !== 'Finished' && p.supplies.some(s => s.itemId === y.id && s.taken == null)).map(p => p.name).join(', ');
+  return `<h2>Do I have enough yarn?</h2><p class="soft">${need ? `Your ${esc(i.yarnWeight)} yarn, checked for ${need} yards of one yarn.` : `Your ${esc(i.yarnWeight)} yarn. Tap Edit and fill in Yarn needed, like "400 yards", to see if you have enough.`}</p>
+    ${list.length ? `<ul class="list">${list.map(({ y, have }) => `<li><button class="row" data-act="openYarn" data-id="${esc(y.id)}" data-from="${esc(i.id)}">${swatch(y, CATALOG.yarn.color, 'yarn')}<span class="main"><span class="name">${esc(y.name)}</span><span class="sub" style="display:block">${esc(join(y.brand, y.colorName))}</span><span class="${need && have >= need ? 'enough' : 'sub'}" style="display:block">${says(have)}</span>${planned(y) ? `<span class="sub" style="display:block">Planned for ${esc(planned(y))}</span>` : ''}</span></button></li>`).join('')}</ul>` : `<div class="note">You have no ${esc(i.yarnWeight)} yarn saved.</div>`}`;
+}
 async function showItem(id, back) {
   const i = item(id);
   if (!i) return leave();
-  const c = CATALOG[i.cat], used = data.projects.filter(p => p.patternId === id || p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
+  const c = CATALOG[i.cat], used = data.projects.filter(p => p.patternId === id || p.needles?.includes(id) || p.supplies.some(s => s.itemId === id)), tried = data.tests.filter(t => t.layers.some(l => l.itemId === id));
   const facts = [
     ['Brand', i.brand], ['Color', i.colorName],
     ...c.fields.map(f => [f.label, f.type === 'crafts' ? craftsOf(i).join(', ') : i[f.k]]), ...(c.totals ? c.totals(i) : []),
@@ -302,6 +321,7 @@ async function showItem(id, back) {
     ${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     ${safeLink(i.link) ? `<a class="btn quiet wide" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">Open ${i.cat === 'patterns' ? 'pattern ' : ''}on ${esc(siteName(i.link))}</a>` : ''}
     ${i.cat === 'patterns' ? `<button class="btn wide" data-act="startProject" data-id="${esc(id)}">Start a project with this</button>` : ''}
+    ${yarnCheck(i)}
     ${used.length ? `<h2>Used in</h2><ul class="list">${used.map(p => `<li><button class="row" data-act="openProject" data-id="${esc(p.id)}"><span class="main"><span class="name">${esc(p.name)}</span><span class="sub" style="display:block">${esc(p.status)}</span></span></button></li>`).join('')}</ul>` : ''}
     ${tried.length ? `<h2>Glaze tests</h2><ul class="list">${tried.map(testRow).join('')}</ul>` : ''}`, back);
   showItem.back = back;
@@ -425,6 +445,7 @@ async function showProject(id) {
     <h2>Steps</h2>
     ${p.steps.length ? `<ul class="list">${p.steps.map((s, n) => `<li class="row"><label class="check main"><input type="checkbox" data-change="stepDone" data-id="${esc(id)}" data-n="${n}"${s.done ? ' checked' : ''}><span class="${s.done ? 'done' : ''}">${esc(s.text)}</span></label><button class="x" data-act="dropStep" data-id="${esc(id)}" data-n="${n}" aria-label="Remove step">×</button></li>`).join('')}</ul>` : ''}
     <form data-form="step" data-id="${esc(id)}" class="addline"><input name="text" placeholder="Next step" aria-label="Next step" required maxlength="300" autocomplete="off"><button class="btn quiet">Add</button></form>
+    ${needlesHTML(p)}
     <h2>Supplies</h2>
     ${p.supplies.length ? `<ul class="list">${p.supplies.map((s, n) => supplyRow(p, s, n)).join('')}</ul>` : '<p class="soft">Link supplies from your stash. When you use one, its amount is subtracted for you.</p>'}
     <button class="btn quiet wide" data-act="pickSupply" data-id="${esc(id)}">Add a supply from your stash</button>`);
@@ -434,18 +455,56 @@ const usesRows = p => p.counter || /knit|crochet|yarn|loom|weav/i.test(p.craft |
 function counterHTML(p) {
   const at = `data-id="${esc(p.id)}"`;
   if (!usesRows(p)) return `<button class="btn quiet wide" data-act="addCounter" ${at}>Add a row counter</button>`;
-  const c = p.counter || { n: 0, goal: '' };
-  return `<h2>Row counter</h2><div class="note counter"><div aria-live="polite"><b id="rowN">${esc(c.n)}</b><span class="soft" id="rowGoal">${esc(goalText(c))}</span></div>
+  const c = p.counter || { n: 0, goal: '' }, plan = planOf(p);
+  return `<h2>${plan?.word || 'Row'} counter</h2><div class="note counter"><div aria-live="polite"><b id="rowN">${esc(c.n)}</b><span class="soft" id="rowGoal">${esc(goalText(c, plan))}</span></div>
     <div class="keys"><button data-row="-1" ${at} aria-label="Back one row">−</button><button data-row="1" ${at} aria-label="Next row">+</button></div>
-    <label class="f next"><span>What's next</span><textarea data-next ${at} rows="2" maxlength="2000" placeholder="The next stitch or row, like k2, p2 to the end">${esc(p.next)}</textarea></label>
+    ${plan ? `<div id="nextUp" class="nextup" aria-live="polite">${nextHTML(p, plan)}</div>` : ''}
+    <label class="f next"><span>${plan ? 'Your note' : "What's next"}</span><textarea data-next ${at} rows="2" maxlength="2000" placeholder="${plan ? 'Anything to remember' : 'The next stitch or row, like k2, p2 to the end'}">${esc(p.next)}</textarea></label>
+    <button class="btn quiet wide" data-act="editRounds" ${at}>${plan ? "Change the pattern's rounds" : "Paste the pattern's rounds"}</button>
     <div class="goal"><label>Goal<input type="number" inputmode="numeric" min="0" step="1" value="${esc(c.goal)}" data-change="goal" ${at}></label><button class="btn quiet small" data-act="resetRows" ${at}>Start over</button></div></div>`;
 }
-const goalText = c => !num(c.goal) ? 'rows' : c.n >= num(c.goal) ? `Goal of ${c.goal} rows reached` : `of ${c.goal} rows`;
+// The counter is how many rounds are finished, so the one to work is the one after it.
+const planOf = p => { const r = p.rounds ? readRounds(p.rounds) : null; return r?.length ? r : null; };
+const nextRound = (p, plan) => { const n = num(p.counter?.n) + 1, g = plan.get(n); return { n, ...g }; };
+function nextHTML(p, plan) {
+  const r = nextRound(p, plan);
+  if (!r.text) return `<span class="soft">${r.n > plan.length && !plan.endless ? `That was the last ${plan.word.toLowerCase()}. Nice work!${plan.after ? ' ' + esc(plan.after) : ''}` : `Nothing written for ${plan.word.toLowerCase()} ${r.n}.`}</span>`;
+  return `<strong>Next: ${plan.word.toLowerCase()} ${r.n}</strong><p>${esc(r.text)}</p>${r.src !== r.n || r.note ? `<span class="soft">${esc(join(r.src !== r.n && `Pattern's ${plan.word.toLowerCase()} ${r.src}`, r.note && 'Repeat ' + r.note, plan.endless && plan.after && 'Then: ' + plan.after))}</span>` : ''}`;
+}
+function nextLine(p) {
+  const plan = usesRows(p) && planOf(p), r = plan && nextRound(p, plan);
+  return r?.text ? `${plan.word} ${r.n}: ${r.text}` : p.next?.trim() || '';
+}
+function roundsForm(id) {
+  const p = project(id);
+  openSheet(`${bar("Pattern's rounds", '<button form="roundsForm" type="submit">Save</button>', 'Cancel')}
+    <form id="roundsForm" data-form="rounds" data-id="${esc(id)}" novalidate>
+      <label class="f"><span>Paste the rounds or rows</span><textarea name="rounds" maxlength="40000" rows="10" placeholder="Round 1: k2, p2 to the end&#10;Round 2: knit&#10;Repeat rounds 1 to 2 until round 20" autocapitalize="off" spellcheck="false">${esc(p.rounds)}</textarea></label>
+      <p class="soft">Put each round on its own line. Repeats work too, like "repeat rounds 3 to 6 four times" or "until round 30".</p>
+      <div id="roundsPreview"></div>
+      <button class="btn wide" type="submit">Save</button>
+    </form>`, () => showProject(id));
+  drawRounds();
+}
+function drawRounds() {
+  const text = $('#roundsForm').elements.rounds.value, r = readRounds(text), w = r.word.toLowerCase(), show = Math.min(r.show, 80);
+  $('#roundsPreview').innerHTML = !text.trim() ? '' : !r.length ? '<div class="note">No rounds found yet.</div>' : `<h2>What the app will show</h2>
+    ${r.warnings.map(x => `<div class="note low">${esc(x)}</div>`).join('')}
+    <p class="soft">${r.length} ${w}${r.length === 1 ? '' : 's'}${r.endless ? ', then the repeat keeps going' : ''}. Check these against your pattern.</p>
+    <ul class="list">${Array.from({ length: show }, (_, k) => r.get(k + 1)).map((g, k) => `<li class="row"><span class="main"><span class="name">${r.word} ${k + 1}</span><span class="sub" style="display:block;white-space:pre-wrap">${esc(g?.text || 'Nothing written')}</span></span></li>`).join('')}</ul>
+    ${r.length > show ? `<p class="soft">And ${r.length - show} more.</p>` : ''}${r.after ? `<p class="soft">At the end: ${esc(r.after)}</p>` : ''}`;
+}
+const goalText = (c, plan) => {
+  const w = (plan?.word || 'Row').toLowerCase() + 's';
+  return !num(c.goal) ? w + ' done' : c.n >= num(c.goal) ? `Goal of ${c.goal} ${w} reached` : `of ${c.goal} ${w} done`;
+};
 // Counter taps skip the usual save-and-redraw so quick taps are never missed.
 function countRow(id, by) {
   const p = project(id);
   p.counter = { goal: '', ...p.counter, n: Math.max(0, num(p.counter?.n) + by) };
-  $('#rowN').textContent = p.counter.n; $('#rowGoal').textContent = goalText(p.counter);
+  $('#rowN').textContent = p.counter.n; $('#rowGoal').textContent = goalText(p.counter, $('#nextUp') && planOf(p));
+  const plan = $('#nextUp') && planOf(p);
+  if (plan) $('#nextUp').innerHTML = nextHTML(p, plan);
   write(s => s('projects').put(p)).catch(e => { console.error(e); toast('Your row count was not saved. Please try again.'); });
 }
 // Saved with every letter, so nothing is lost if the phone locks or the app closes mid-row.
@@ -489,6 +548,22 @@ async function addPages(id, files) {
     const y = dlg.scrollTop; await showProject(id); dlg.scrollTop = y;
   }
   if (failed) toast(failed === 1 ? 'One photo could not be opened.' : `${failed} photos could not be opened.`);
+}
+// Needles and hooks are borrowed, not used up. Finishing a project frees them.
+const usersOf = i => data.projects.filter(p => ['In progress', 'Paused'].includes(p.status) && (p.needles?.includes(i.id) || p.supplies.some(s => s.itemId === i.id && s.taken == null)));
+function inUse(i) {
+  if (!isNeedle(i)) return '';
+  const by = usersOf(i), have = num(i.qty);
+  return !by.length ? '' : `${by.length < have ? `${by.length} of ${tidy(have)} in use` : 'In use'}: ${by.map(p => p.name).join(', ')}`;
+}
+function needlesHTML(p) {
+  const list = p.needles || [];
+  if (!list.length && !usesRows(p)) return '';
+  return `<h2>Needles and hooks</h2>${list.length ? `<ul class="list">${list.map((id, n) => {
+    const i = item(id), x = `<button class="x" data-act="dropNeedle" data-id="${esc(p.id)}" data-n="${n}" aria-label="Remove ${esc(i?.name || 'needles')} from project">×</button>`;
+    return `<li class="row">${i ? itemMain(i) : '<span class="main"><span class="sub">No longer in your stash</span></span>'}${x}</li>`;
+  }).join('')}</ul>` : '<p class="soft">Pick what you are using, and your needles will show as in use until the project is finished.</p>'}
+    <button class="btn quiet wide" data-act="pickNeedle" data-id="${esc(p.id)}">Add needles or a hook</button>`;
 }
 function supplyRow(p, s, n) {
   const i = item(s.itemId), at = `data-id="${esc(p.id)}" data-n="${n}"`;
@@ -534,13 +609,13 @@ async function editProjectData(id, fn, alsoItem) {
   await commit(s => { s('projects').put(p); if (alsoItem) s('items').put(alsoItem); });
   const y = dlg.scrollTop; await showProject(id); dlg.scrollTop = y;
 }
-function pickSupply(id, q = '') {
-  const have = new Set(project(id).supplies.map(s => s.itemId));
-  const draw = q => data.items.filter(i => !have.has(i.id) && (!q || matches(i, q))).sort(byName).map(i => itemRow(i, 'chooseSupply')).join('');
-  openSheet(`${bar('Choose a supply', undefined, 'Back')}<input type="search" id="pickQ" placeholder="Search your supplies" aria-label="Search your supplies" autocomplete="off"><div id="pickList" style="margin-top:12px"></div>`, () => showProject(id));
+function pickSupply(id, needles = false) {
+  const have = new Set([...project(id).supplies.map(s => s.itemId), ...(project(id).needles || [])]);
+  const draw = q => data.items.filter(i => !have.has(i.id) && (!needles || isNeedle(i)) && (!q || matches(i, q))).sort(byName).map(i => itemRow(i, 'chooseSupply')).join('');
+  openSheet(`${bar(needles ? 'Choose needles or a hook' : 'Choose a supply', undefined, 'Back')}<input type="search" id="pickQ" placeholder="Search your supplies" aria-label="Search your supplies" autocomplete="off"><div id="pickList" style="margin-top:12px"></div>`, () => showProject(id));
   pickSupply.id = id;
   pickSupply.draw = v => { const h = draw(v); $('#pickList').innerHTML = h ? `<ul class="list">${h}</ul>` : '<div class="empty"><strong>Nothing to choose</strong>Add it in Supplies first, or try another search.</div>'; };
-  pickSupply.draw(q);
+  pickSupply.draw('');
 }
 
 /* ---------- photos ---------- */
@@ -584,7 +659,7 @@ function checkBackup(b) {
   if (b && b.tests === undefined) b.tests = []; // backups made before the glaze log
   const ok = b && b.app === 'craft-stash' && b.version === 1 && STORES.every(s => Array.isArray(b[s]) && b[s].every(r => r && typeof r.id === 'string'))
     && b.items.every(i => Object.hasOwn(CATALOG, i.cat) && typeof i.name === 'string' && (i.crafts === undefined || Array.isArray(i.crafts)) && (!i.hex || /^#[0-9a-f]{6}$/i.test(i.hex)) && (i.hexes === undefined || (Array.isArray(i.hexes) && i.hexes.length <= MAX_COLORS && i.hexes.every(h => /^#[0-9a-f]{6}$/i.test(h)))))
-    && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies) && (p.pattern === undefined || Array.isArray(p.pattern)))
+    && b.projects.every(p => typeof p.name === 'string' && PROJECT_STATUS.includes(p.status) && Array.isArray(p.steps) && Array.isArray(p.supplies) && (p.pattern === undefined || Array.isArray(p.pattern)) && (p.needles === undefined || Array.isArray(p.needles)) && (p.rounds === undefined || typeof p.rounds === 'string'))
     && b.tests.every(t => typeof t.name === 'string' && Array.isArray(t.layers));
   if (!ok) throw new Error('not a backup');
 }
@@ -683,8 +758,12 @@ const acts = {
   },
   dropStep: el => editProjectData(el.dataset.id, p => p.steps.splice(el.dataset.n, 1)),
   dropSupply: el => editProjectData(el.dataset.id, p => p.supplies.splice(el.dataset.n, 1)),
+  editRounds: el => roundsForm(el.dataset.id),
+  pickNeedle: el => pickSupply(el.dataset.id, true),
+  dropNeedle: el => editProjectData(el.dataset.id, p => p.needles.splice(el.dataset.n, 1)),
+  openYarn: el => { const from = el.dataset.from, back = showItem.back; return showItem(el.dataset.id, () => showItem(from, back)); },
   pickSupply: el => pickSupply(el.dataset.id),
-  chooseSupply: el => { const i = item(el.dataset.id); editProjectData(pickSupply.id, p => p.supplies.push({ itemId: i.id, name: i.name, amount: 1, taken: null })); },
+  chooseSupply: el => { const i = item(el.dataset.id); editProjectData(pickSupply.id, p => isNeedle(i) ? (p.needles ||= []).push(i.id) : p.supplies.push({ itemId: i.id, name: i.name, amount: 1, taken: null })); },
   take: el => {
     const s = project(el.dataset.id).supplies[el.dataset.n], i = item(s.itemId), n = Math.min(num(s.amount), num(i.qty));
     if (n <= 0) { toast(num(i.qty) <= 0 ? 'There is none left in your stash.' : 'Enter how much you need first.'); return; }
@@ -723,6 +802,7 @@ document.addEventListener('submit', e => {
       if (!link) { toast(link === null ? 'That link does not look like a web address.' : 'Paste a link first.'); f.elements.link.focus(); return; }
       await editProjectData(f.dataset.id, p => { p.link = link; });
     }
+    if (kind === 'rounds') { const text = f.elements.rounds.value.trim(); dirty = false; await editProjectData(f.dataset.id, p => { p.rounds = text; }); dlg.scrollTop = 0; }
     if (kind === 'step') {
       const text = f.elements.text.value.trim(); if (!text) return;
       await editProjectData(f.dataset.id, p => p.steps.push({ text, done: false })); $('[data-form=step] input').focus({ preventScroll: true });
@@ -736,7 +816,8 @@ document.addEventListener('input', e => {
   if (t.matches('[data-next]')) saveNext(t.dataset.id, t.value);
   if (t.id === 'pickQ') pickSupply.draw(t.value.trim());
   if (t.type === 'color') { t.classList.remove('unset'); nextColor(t.closest('.colors')); }
-  if (t.closest('#itemForm, #projectForm, #testForm')) dirty = true;
+  if (t.closest('#roundsForm')) drawRounds();
+  if (t.closest('#itemForm, #projectForm, #testForm, #roundsForm')) dirty = true;
 });
 document.addEventListener('change', async e => {
   const t = e.target, { id, n } = t.dataset;
