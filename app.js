@@ -1,7 +1,7 @@
 'use strict';
 /* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
 
-const APP = 16; // the same number as VERSION in sw.js, shown in Settings
+const APP = 17; // the same number as VERSION in sw.js, shown in Settings
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -49,7 +49,7 @@ const test = id => data.tests.find(t => t.id === id);
 const project = id => data.projects.find(p => p.id === id);
 
 /* ---------- shared bits ---------- */
-let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', q: '', sort: 'name', testQ: '' };
+let ui = { tab: 'supplies', craft: '', all: false, cat: '', facet: '', facet2: '', q: '', sort: 'name', testQ: '' };
 const PROJECT_CRAFTS = ['Knitting', 'Crochet', 'Weaving', 'Ceramics', 'Sewing', 'Quilting', 'Embroidery', 'Painting', 'Polymer clay', 'Beading', 'Stained glass', 'Paper crafts', 'Vinyl', 'Other'];
 let goBack = null, dirty = false, formPhoto, formCtx, toastTimer, readyBackup;
 
@@ -112,6 +112,9 @@ function vSupplies() {
   const f = ui.cat && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet);
   const vals = f ? [...new Set(pool.filter(i => i.cat === ui.cat).map(i => i[f.k]).filter(Boolean))].sort() : [];
   if (!vals.includes(ui.facet)) ui.facet = '';
+  const f2 = ui.facet && CATALOG[ui.cat].fields.find(x => x.k === CATALOG[ui.cat].facet2);
+  const vals2 = f2 ? [...new Set(pool.filter(i => i.cat === ui.cat && i[f.k] === ui.facet).map(i => i[f2.k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : [];
+  if (!vals2.includes(ui.facet2)) ui.facet2 = '';
   view.innerHTML = `${home ? '' : `<div class="crumbs"><button class="up" data-act="craft" data-craft="">‹ All crafts</button>${ui.craft === 'Ceramics' ? '<button class="up" data-act="tab" data-tab="tests">Glaze log ›</button>' : ''}</div>`}
     <div class="head">${home ? '<img class="logo" src="logo.svg" alt="">' : ''}<h1>${esc(ui.craft || (ui.all ? 'All supplies' : 'Supplies'))}</h1><button class="btn" data-act="add">Add supply</button></div>
     ${installNote()}${home ? backupNote() : ''}
@@ -120,16 +123,16 @@ function vSupplies() {
       ${data.items.length ? '<button class="btn quiet" data-act="allSupplies">See all supplies in one list</button>' : ''}</div>`
     : pool.length ? `${chips.length > 1 ? `<div class="chips"><button class="chip" data-act="cat" data-cat="" aria-pressed="${!ui.cat}">All ${pool.length}</button>
     ${chips.map(k => `<button class="chip" style="--c:${CATALOG[k].color}" data-act="cat" data-cat="${k}" aria-pressed="${ui.cat === k}"><i></i>${CATALOG[k].label} ${count(pool, k)}</button>`).join('')}</div>` : ''}
-    <div class="filters">${vals.length ? `<select id="facet" aria-label="${esc(f.label)}">${options(vals, ui.facet, f.label + ': all')}</select>` : ''}
+    <div class="filters">${vals.length ? `<select id="facet" aria-label="${esc(f.label)}">${options(vals, ui.facet, f.label + ': all')}</select>` : ''}${vals2.length > 1 ? `<select id="facet2" aria-label="${esc(f2.label)}">${options(vals2, ui.facet2, f2.label + ': all')}</select>` : ''}
       <select id="sort" aria-label="Sort">${[['name', 'Sort: name'], ['new', 'Sort: newest'], ['color', 'Sort: color']].map(([v, l]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     <div id="results"></div>`;
   results();
 }
 function results() {
-  const f = ui.cat && CATALOG[ui.cat].facet, q = ui.q.trim(), tiles = $('.crafts');
+  const f = ui.cat && CATALOG[ui.cat].facet, f2 = ui.cat && CATALOG[ui.cat].facet2, q = ui.q.trim(), tiles = $('.crafts');
   // The first screen shows the crafts; a search swaps them for matching supplies.
   if (tiles) { tiles.hidden = !!q; if (!q) { $('#results').innerHTML = ''; return; } }
-  const list = data.items.filter(i => (!ui.craft || placesOf(i).includes(ui.craft)) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!q || matches(i, q)));
+  const list = data.items.filter(i => (!ui.craft || placesOf(i).includes(ui.craft)) && (!ui.cat || i.cat === ui.cat) && (!ui.facet || i[f] === ui.facet) && (!ui.facet2 || i[f2] === ui.facet2) && (!q || matches(i, q)));
   list.sort(ui.sort === 'new' ? (a, b) => b.added - a.added : ui.sort === 'color' ? (a, b) => hue(a) - hue(b) || byName(a, b) : byName);
   $('#results').innerHTML = list.length ? `<ul class="list">${list.map(i => itemRow(i, 'open')).join('')}</ul>`
     : q || ui.facet ? '<div class="empty"><strong>Nothing matches</strong>Try a different search or filter.</div>'
@@ -301,10 +304,31 @@ function field(f, v, cat) {
   const ctl = f.type === 'select' ? `<select name="${f.k}">${options(f.opts, v, f.def ? undefined : 'Not set')}</select>`
     : f.type === 'number' ? `<input name="${f.k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v)}">`
     : `<input name="${f.k}" value="${esc(v)}" maxlength="200" autocomplete="off"${f.type === 'suggest' ? ` data-list="dl-${f.k}"` : ''}>${f.type === 'suggest' ? suggest('dl-' + f.k, [...f.opts, ...past]) : ''}`;
-  return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when[1])}"` : ''}><span>${f.label}</span>${ctl}</label>`;
+  return `<label class="f"${f.when ? ` data-when="${f.when[0]}" data-is="${esc(f.when[1])}"` : ''}${f.words ? ' data-words' : ''}><span>${f.label}</span>${ctl}</label>`;
 }
 function applyWhen(form) {
   form.querySelectorAll('[data-when]').forEach(el => { el.hidden = form.elements[el.dataset.when].value !== el.dataset.is; });
+  if (formCtx.cat === 'tools') needleFields(form);
+}
+// Needles and hooks get extra boxes, sizes to pick from, and a name written from their details.
+function needleFields(form) {
+  const el = form.elements, on = NEEDLES.test(el.group.value + ' ' + el.name.value) || !!el.needleType.value;
+  form.querySelectorAll('[data-words]').forEach(x => { x.hidden = !on; });
+  const past = k => data.items.filter(i => i.cat === 'tools' && !!i.needleType === on).map(i => i[k]);
+  const fill = (k, list) => {
+    const all = [...new Set([...list, ...past(k)].filter(Boolean))];
+    document.getElementById('dl-' + k).innerHTML = all.map(o => `<option value="${esc(o)}">`).join('');
+    if (all.length) el[k].dataset.list = 'dl-' + k; else el[k].removeAttribute('data-list');
+  };
+  fill('size', on ? needleSizes(el.needleType.value) : []);
+  fill('needleLength', /double/i.test(el.needleType.value) ? ['5 in', '6 in', '7 in', '8 in'] : /straight/i.test(el.needleType.value) ? ['7 in', '9 in', '10 in', '12 in', '14 in'] : /circular/i.test(el.needleType.value) ? ['9 in', '12 in', '16 in', '24 in', '29 in', '32 in', '36 in', '40 in', '47 in', '60 in'] : []);
+  if (!on) return;
+  if (el.needleType.value) el.size.value = fullSize(el.needleType.value, el.size.value);
+  if (el.needleType.value && !el.group.value.trim()) el.group.value = NEEDLE_GROUP;
+  // Only writes a name when the box is empty or still holds one the app wrote.
+  if (el.name.value.trim() && el.name.value !== form.dataset.autoName) return;
+  const name = needleName({ needleType: el.needleType.value, size: el.size.value.trim(), needleLength: el.needleLength.value.trim(), material: el.material.value.trim() });
+  if (name) { el.name.value = name; form.dataset.autoName = name; }
 }
 
 function itemForm(cat, i, back, note) {
@@ -313,7 +337,7 @@ function itemForm(cat, i, back, note) {
   openSheet(`${bar(isNew ? 'Add ' + c.label.toLowerCase() : 'Edit', '<button form="itemForm" type="submit">Save</button>', isNew ? 'Back' : 'Cancel')}
     ${note || (isNew ? importBox(cat) : '')}
     <form id="itemForm" data-form="item" novalidate>
-      <label class="f"><span>Name</span><input name="name" value="${esc(i.name)}" maxlength="200" autocomplete="off"></label>
+      <label class="f"><span>Name</span><input name="name" value="${esc(i.name)}" maxlength="200" autocomplete="off"${i.group === NEEDLE_GROUP ? ' placeholder="Written for you from the details below"' : ''}></label>
       ${photoField(i)}
       <div class="pair">
         <label class="f"><span>${c.unit[1][0].toUpperCase() + c.unit[1].slice(1)} you have</span><input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.qty ?? 1)}"></label>
@@ -335,7 +359,7 @@ function itemForm(cat, i, back, note) {
 const preset = cat => !ui.craft ? {} : cat === 'clay' ? { kind: ui.craft === 'Ceramics' ? 'Ceramic' : 'Polymer' } : !CRAFT_TAGS.includes(ui.craft) ? (CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [] } : {}) : cat === 'kits' ? { craft: ui.craft } : CATALOG[cat].fields.some(f => f.type === 'crafts') ? { crafts: [ui.craft] } : {};
 function pickCategory() {
   const names = { fabric: 'Fabric and interfacing', glaze: 'Glazes and underglazes', clay: ui.craft === 'Ceramics' ? 'Ceramic clay' : ui.craft === 'Polymer clay' ? 'Polymer clay' : 'Polymer and ceramic clay' };
-  openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${names[k] || CATALOG[k].label}</button>`).join('')}</div>`);
+  openSheet(`${bar('What are you adding?')}${importBox()}<div class="cats">${(ui.craft ? CRAFTS[ui.craft].cats : Object.keys(CATALOG)).map(k => `<button data-act="newItem" data-cat="${k}" style="--c:${CATALOG[k].color}"><i></i>${k === 'tools' && ui.craft === 'Tools' ? 'Any other tool' : names[k] || CATALOG[k].label}</button>${k === 'tools' && ['', 'Fiber arts', 'Tools'].includes(ui.craft) ? `<button data-act="newItem" data-cat="tools" data-needles="1" style="--c:${CATALOG.tools.color}"><i></i>Needles and hooks</button>` : ''}`).join('')}</div>`);
 }
 const savePhoto = (store, id) => {
   if (formPhoto === null) store('photos').delete(id);
@@ -543,8 +567,8 @@ async function restore(file) {
 const acts = {
   tab: el => { ui.tab = el.dataset.tab; Object.assign(ui, { craft: '', all: false, cat: '', facet: '', q: '' }); readyBackup = null; render(); scrollTo(0, 0); },
   back: leave,
-  add: () => ui.cat ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
-  newItem: el => itemForm(el.dataset.cat, preset(el.dataset.cat), pickCategory),
+  add: () => ui.cat && ui.craft !== 'Tools' ? itemForm(ui.cat, preset(ui.cat), pickCategory) : pickCategory(),
+  newItem: el => itemForm(el.dataset.cat, { ...preset(el.dataset.cat), ...(el.dataset.needles ? { group: NEEDLE_GROUP, crafts: ['Fiber arts'] } : {}) }, pickCategory),
   update: async () => {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (!reg) { toast('Updates are not available in this browser.'); return; }
@@ -672,7 +696,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, { id, n } = t.dataset;
-  if (t.id === 'facet') { ui.facet = t.value; results(); }
+  if (t.id === 'facet') { ui.facet = t.value; if (CATALOG[ui.cat].facet2) { render(); $('#facet').focus(); } else results(); }
+  if (t.id === 'facet2') { ui.facet2 = t.value; results(); }
   if (t.id === 'sort') { ui.sort = t.value; results(); }
   if (t.closest('#itemForm')) applyWhen($('#itemForm'));
   if (t.id === 'photo' && t.files[0]) {

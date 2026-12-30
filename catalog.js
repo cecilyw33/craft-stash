@@ -2,7 +2,8 @@
 /* What each kind of supply keeps track of. To change the app's fields, edit this file.
    type: text | number | select | suggest (type anything, with suggestions) | crafts (pick several)
    when: only show this field if another field has the given value
-   facet: the field offered as a second filter in the Supplies list */
+   words: only show this field if the supply's name or type contains one of these words
+   facet: the field offered as a second filter in the Supplies list. facet2: a further filter once that one is used */
 
 const num = v => Number(v) || 0;
 const tidy = n => String(Math.round(n * 100) / 100);
@@ -48,6 +49,26 @@ function placesOf(i) {
   return all.length ? all : [REST];
 }
 
+// Needles and hooks. Sizes are listed in order, smallest first.
+const NEEDLES = /\b(needles?|hooks?|circulars?|double[ -]?point(ed|s)?|dpns?)\b/i;
+const NEEDLE_GROUP = 'Needles and hooks';
+const HOOK_SIZES = ['B-1 (2.25 mm)', 'C-2 (2.75 mm)', 'D-3 (3.25 mm)', 'E-4 (3.5 mm)', 'F-5 (3.75 mm)', 'G-6 (4 mm)', '7 (4.5 mm)', 'H-8 (5 mm)', 'I-9 (5.5 mm)', 'J-10 (6 mm)', 'K-10.5 (6.5 mm)', 'L-11 (8 mm)', 'M/N-13 (9 mm)', 'N/P-15 (10 mm)'];
+const NEEDLE_SIZES = ['US 0 (2 mm)', 'US 1 (2.25 mm)', 'US 1.5 (2.5 mm)', 'US 2 (2.75 mm)', 'US 2.5 (3 mm)', 'US 3 (3.25 mm)', 'US 4 (3.5 mm)', 'US 5 (3.75 mm)', 'US 6 (4 mm)', 'US 7 (4.5 mm)', 'US 8 (5 mm)', 'US 9 (5.5 mm)', 'US 10 (6 mm)', 'US 10.5 (6.5 mm)', 'US 11 (8 mm)', 'US 13 (9 mm)', 'US 15 (10 mm)', 'US 17 (12.75 mm)', 'US 19 (15 mm)', 'US 35 (19 mm)', 'US 50 (25 mm)'];
+const needleSizes = type => /hook/i.test(type) ? HOOK_SIZES : /sewing/i.test(type) ? [] : NEEDLE_SIZES;
+// "us8", "5mm" and "H" all become the full size from the list, so filtering by size finds them.
+// A bare number is left alone, because it could be a US size or millimeters.
+function fullSize(type, text) {
+  const t = text.trim().toLowerCase(), mm = /^(\d{1,2}(?:\.\d+)?)\s?mm$/.exec(t), key = s => s.toLowerCase().replace(/[\s/-]/g, '');
+  if (!t || /^[\d.]+$/.test(t)) return text;
+  return needleSizes(type).find(s => mm ? s.includes(`(${Number(mm[1])} mm)`) : key(s.split(' (')[0]) === key(t) || (/^[a-z]$/.test(t) && s.toLowerCase().startsWith(t + '-'))) || text;
+}
+// "US 8 (5 mm) circular needles, 32 in, bamboo"
+function needleName(i) {
+  if (!i.needleType || !i.size) return '';
+  const type = i.needleType.toLowerCase() + (/^(circular|double pointed|straight)$/i.test(i.needleType) ? ' needles' : '');
+  return [`${i.size} ${type}`, i.needleLength, (i.material || '').toLowerCase()].filter(Boolean).join(', ');
+}
+
 const CATALOG = {
   yarn: {
     label: 'Yarn', color: '#e34a6f', unit: ['skein', 'skeins'], facet: 'weight',
@@ -75,14 +96,18 @@ const CATALOG = {
     line: i => join(i.medium, i.finish, i.size)
   },
   tools: {
-    label: 'Tools', color: '#1b4838', unit: ['tool', 'tools'], facet: 'group',
+    label: 'Tools', color: '#1b4838', unit: ['tool', 'tools'], facet: 'group', facet2: 'size',
     fields: [
       { k: 'crafts', label: 'Used for', type: 'crafts' },
       { k: 'group', label: 'Tool type', type: 'suggest', opts: ['Trimming tools', 'Loop and ribbon tools', 'Ribs and scrapers', 'Sculpting tools', 'Needles and hooks', 'Brushes', 'Cutting', 'Pliers', 'Measuring', 'Glue guns', 'Cutting machines', 'Weeding tools', 'Heat presses', 'Machines'] },
-      { k: 'uses', label: 'What it uses (refills, blades, batteries)', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', 'Rotary blades, 28 mm', 'Rotary blades, 45 mm', 'Rotary blades, 60 mm', 'Craft knife blades, #11', 'Cutting machine blades', 'Cutting machine mats', 'AA batteries', 'AAA batteries'] },
-      { k: 'size', label: 'Size', type: 'text' }
+      { k: 'needleType', label: 'Needle or hook type', type: 'select', opts: ['Circular', 'Double pointed', 'Straight', 'Interchangeable tips', 'Cable needle', 'Crochet hook', 'Tunisian hook', 'Sewing or embroidery needle'], words: NEEDLES },
+      { k: 'size', label: 'Size', type: 'suggest', opts: [] },
+      { k: 'needleLength', label: 'Length', type: 'suggest', opts: [], words: NEEDLES },
+      { k: 'material', label: 'Material', type: 'suggest', opts: ['Bamboo', 'Wood', 'Metal', 'Aluminum', 'Stainless steel', 'Nickel plated', 'Brass', 'Carbon fiber', 'Plastic', 'Acrylic', 'Silicone', 'Rubber'] },
+      { k: 'uses', label: 'What it uses (refills, blades, batteries)', type: 'suggest', opts: ['Mini glue sticks (0.27 in)', 'Full size glue sticks (0.44 in)', 'Rotary blades, 28 mm', 'Rotary blades, 45 mm', 'Rotary blades, 60 mm', 'Craft knife blades, #11', 'Cutting machine blades', 'Cutting machine mats', 'AA batteries', 'AAA batteries'] }
     ],
-    line: i => join(craftsOf(i).join(', '), i.group, i.size, i.uses && 'Uses ' + i.uses)
+    // Leaves out whatever the name already says.
+    line: i => join(craftsOf(i).join(', '), ...[i.needleType || i.group, i.size, i.needleLength, i.material].filter(v => v && !i.name.toLowerCase().includes(v.toLowerCase())), i.uses && 'Uses ' + i.uses)
   },
   glaze: {
     label: 'Glazes', color: '#119822', unit: ['jar', 'jars'], facet: 'kind',

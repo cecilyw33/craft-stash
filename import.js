@@ -104,6 +104,13 @@ function importFields(cat, p, choice) {
     set(cat === 'glue' ? 'glueSize' : 'size', size);
   }
 
+  if (cat === 'tools' && NEEDLES.test(head)) {
+    set('group', NEEDLE_GROUP);
+    set('needleType', /tunisian/i.test(head) ? 'Tunisian hook' : /crochet|\bhooks?\b/i.test(head) ? 'Crochet hook' : /interchangeable/i.test(head) ? 'Interchangeable tips' : /circular/i.test(head) ? 'Circular' : /double[ -]?point|dpn/i.test(head) ? 'Double pointed' : /straight|single[ -]?point/i.test(head) ? 'Straight' : '');
+    const len = first(/(\d{1,2})\s?(?:"|”|in\b|inch(?:es)?)/i, picked, p.title);
+    set('needleLength', len && len[1] + ' in');
+  }
+
   // Anything else with a list of choices: use a choice only if the product's own name says it.
   for (const f of c.fields) {
     if (!f.opts || out[f.k] || ['dies', 'foodSafe', 'cut', 'status', 'glueSize', 'coe', 'cone'].includes(f.k)) continue;
@@ -117,6 +124,10 @@ function importFields(cat, p, choice) {
     if (/colou?r|shade/i.test(o.name)) out.colorName = o.value;
     else if (/size|length/i.test(o.name) && has('size') && cat !== 'beads') out.size = o.value;
     else extra.push(o.value);
+  }
+  if (out.needleType) {
+    const mm = first(/(\d{1,2}(?:\.\d+)?)\s?mm\b/i, out.size, picked, p.title);
+    if (mm) out.size = needleSizes(out.needleType).find(s => s.includes(`(${Number(mm[1])} mm)`)) || out.size || Number(mm[1]) + ' mm';
   }
   out.name = [p.title, ...extra].join(', ').slice(0, 200);
   out.brand = p.brand;
