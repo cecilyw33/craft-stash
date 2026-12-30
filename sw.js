@@ -1,7 +1,7 @@
 'use strict';
 // Keeps a copy of the app on the device so it opens with no connection.
 // Change VERSION whenever any app file changes, so phones pick up the update. Change APP in app.js to match.
-const VERSION = 'craft-stash-v17';
+const VERSION = 'craft-stash-v18';
 const FILES = ['./', 'index.html', 'styles.css', 'catalog.js', 'import.js', 'app.js', 'manifest.webmanifest', 'logo.svg', 'logo-180.png', 'logo-192.png', 'logo-512.png'];
 
 self.addEventListener('install', e => {

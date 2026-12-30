@@ -11,20 +11,20 @@ const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 // The big categories. cats: the kinds of supply offered when adding inside that craft.
 const CRAFTS = {
-  'Ceramics': { color: '#1b4838', ink: '#fff', cats: ['glaze', 'clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /ceramic|pottery/i },
-  'Fiber arts': { color: '#e34a6f', ink: '#fff', cats: ['yarn', 'tools', 'glue', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
-  'Sewing': { color: '#f7b2bd', ink: '#1b4838', cats: ['fabric', 'patterns', 'tools', 'glue', 'kits'], like: /sew|quilt|stitch|embroider/i },
-  'Painting': { color: '#119822', ink: '#fff', cats: ['paint', 'tools', 'glue', 'kits'], like: /paint/i },
-  'Polymer clay': { color: '#7ac74f', ink: '#1b4838', cats: ['clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /polymer/i },
-  'Beading': { color: '#1b4838', ink: '#fff', cats: ['beads', 'tools', 'glue', 'kits'], like: /bead/i },
-  'Stained glass': { color: '#e34a6f', ink: '#fff', cats: ['glass', 'tools', 'glue', 'kits'], like: /glass/i },
-  'Paper crafts': { color: '#f7b2bd', ink: '#1b4838', cats: ['stamps', 'cutters', 'tools', 'glue', 'kits'], like: /stamp|card|paper|scrapbook/i },
-  'Vinyl': { color: '#119822', ink: '#fff', cats: ['vinyl', 'tools', 'glue', 'kits'], like: /vinyl|cricut|silhouette|iron.?on/i },
+  'Ceramics': { color: '#1b4838', ink: 'var(--on-tile)', cats: ['glaze', 'clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /ceramic|pottery/i },
+  'Fiber arts': { color: '#e34a6f', ink: 'var(--on-tile)', cats: ['yarn', 'tools', 'glue', 'kits'], like: /fiber|yarn|knit|crochet|weav|loom|punch/i },
+  'Sewing': { color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['fabric', 'patterns', 'tools', 'glue', 'kits'], like: /sew|quilt|stitch|embroider/i },
+  'Painting': { color: '#119822', ink: 'var(--on-tile)', cats: ['paint', 'tools', 'glue', 'kits'], like: /paint/i },
+  'Polymer clay': { color: '#7ac74f', ink: 'var(--on-pale)', cats: ['clay', 'tools', 'stamps', 'cutters', 'glue', 'kits'], like: /polymer/i },
+  'Beading': { color: '#1b4838', ink: 'var(--on-tile)', cats: ['beads', 'tools', 'glue', 'kits'], like: /bead/i },
+  'Stained glass': { color: '#e34a6f', ink: 'var(--on-tile)', cats: ['glass', 'tools', 'glue', 'kits'], like: /glass/i },
+  'Paper crafts': { color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['stamps', 'cutters', 'tools', 'glue', 'kits'], like: /stamp|card|paper|scrapbook/i },
+  'Vinyl': { color: '#119822', ink: 'var(--on-tile)', cats: ['vinyl', 'tools', 'glue', 'kits'], like: /vinyl|cricut|silhouette|iron.?on/i },
   // holds: every supply of this kind is here, whatever crafts it is also tagged with.
-  'Tools': { color: '#7ac74f', ink: '#1b4838', cats: ['tools'], holds: 'tools' },
-  'Glue and tape': { color: '#1b4838', ink: '#fff', cats: ['glue'], holds: 'glue' },
-  'Project kits': { color: '#e34a6f', ink: '#fff', cats: ['kits'], holds: 'kits' },
-  'Everything else': { color: '#f7b2bd', ink: '#1b4838', cats: ['other', 'stamps', 'cutters'] }
+  'Tools': { color: '#7ac74f', ink: 'var(--on-pale)', cats: ['tools'], holds: 'tools' },
+  'Glue and tape': { color: '#1b4838', ink: 'var(--on-tile)', cats: ['glue'], holds: 'glue' },
+  'Project kits': { color: '#e34a6f', ink: 'var(--on-tile)', cats: ['kits'], holds: 'kits' },
+  'Everything else': { color: '#f7b2bd', ink: 'var(--on-pale)', cats: ['other', 'stamps', 'cutters'] }
 };
 const CAT_CRAFT = { yarn: 'Fiber arts', paint: 'Painting', glaze: 'Ceramics', beads: 'Beading', glass: 'Stained glass', fabric: 'Sewing', patterns: 'Sewing', stamps: 'Paper crafts', vinyl: 'Vinyl' };
 // Crafts a supply can be tagged with. The ones with holds, and Everything else, are not crafts.
