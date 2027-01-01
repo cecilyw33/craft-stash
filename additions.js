@@ -70,8 +70,7 @@ const ADDITIONS = {
 ],
 'additions-2027-01-sinfonia': [
   { cat: 'yarn', id: 'add-sinfonia-bosque', qty: 4, name: 'Sinfonia Matizado', brand: 'Omega', colorName: 'Bosque', colorStyle: 'Variegated', material: 'Cotton', weight: '2 Sport', yardage: '218', grams: '100', notes: '100% mercerized cotton. Color 846.', has: /sinfonia/i },
-  { cat: 'tools', id: 'add-hot-fix', name: 'Hot fix tool', crafts: ['Sewing'], group: 'Rhinestone tools', has: /hot[ -]?fix/i, key: '' },
-  { cat: 'tools', id: 'add-rhinestoner', name: 'Rhinestoner', crafts: ['Sewing'], group: 'Rhinestone tools', has: /rhinestoner/i, key: '' }
+  { cat: 'tools', id: 'add-hot-fix', name: 'Hot fix rhinestoner', crafts: ['Sewing'], group: 'Rhinestone tools', has: /hot[ -]?fix|rhinestoner/i, key: '' }
 ]
 };
 
