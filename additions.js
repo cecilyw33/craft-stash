@@ -67,6 +67,11 @@ const ADDITIONS = {
   under('bright-blue', 'Fundamentals Bright Blue', 'Mayco', 'UG-97', 'Cone 06-10', '#2468c4', /bright blue/i),
   under('leaf-green', 'Fundamentals Leaf Green', 'Mayco', 'UG-21', 'Cone 06-10', '#3f7d3a', /leaf green/i),
   under('medium-blue', 'Velvet Medium Blue', 'Amaco', 'V-326', 'Cone 05-10', '#2c5fb0', /medium blue/i)
+],
+'additions-2027-01-sinfonia': [
+  { cat: 'yarn', id: 'add-sinfonia-bosque', qty: 4, name: 'Sinfonia Matizado', brand: 'Omega', colorName: 'Bosque', colorStyle: 'Variegated', material: 'Cotton', weight: '2 Sport', yardage: '218', grams: '100', notes: '100% mercerized cotton. Color 846.', has: /sinfonia/i },
+  { cat: 'tools', id: 'add-hot-fix', name: 'Hot fix tool', crafts: ['Sewing'], group: 'Rhinestone tools', has: /hot[ -]?fix/i, key: '' },
+  { cat: 'tools', id: 'add-rhinestoner', name: 'Rhinestoner', crafts: ['Sewing'], group: 'Rhinestone tools', has: /rhinestoner/i, key: '' }
 ]
 };
 
