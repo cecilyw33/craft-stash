@@ -12,7 +12,7 @@ const shop = url => ({ link: url, photo: url });
 const AMACO = 'Amaco', GOOD = 'https://goodearthclays.com/products/', KRUEGER = 'https://kruegerpottery.com/products/', STUDIO = 'https://craftonline.com.au/products/speedball-studio-plus-473ml-';
 const COTTON = { cat: 'yarn', name: 'I Love This Cotton!', brand: 'Hobby Lobby', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '180', grams: '99', notes: '100% cotton.', has: /love this/i };
 const sockNeedle = (us, mm) => {
-  const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in' };
+  const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in', material: 'Metal' };
   return { cat: 'tools', id: 'add-circular-9in-us-' + us, name: needleName(a), group: 'Needles and hooks', crafts: ['Fiber arts'], ...a, has: new RegExp(`^(?=.*\\bus ?${us.replace('.', '\\.')}(?![\\d.]))(?=.*circular)(?=.*\\b9[ -]?in)`, 'i'), key: '' };
 };
 const ADDITIONS = {
@@ -162,6 +162,26 @@ async function addSwatches() {
   if (!changed.length) return;
   if (idle()) render();
   toast(`Swatches updated on ${changed.length} ${changed.length === 1 ? 'glaze' : 'glazes'}`);
+}
+// Details learned after a supply was added. Each is filled in once, and only where nobody has changed it.
+const CORRECTIONS = {
+  'metal-needles-2027-01': ADDITIONS['additions-2027-01-needles'].map(a => ({ id: a.id, was: { material: '', name: needleName({ ...a, material: '' }) }, now: { material: a.material, name: a.name } }))
+};
+async function addCorrections() {
+  const lists = Object.keys(CORRECTIONS).filter(k => !meta.get(k)), changed = [];
+  for (const c of lists.flatMap(k => CORRECTIONS[k])) {
+    const i = item(c.id), next = { ...i };
+    if (!i) continue;
+    for (const k of Object.keys(c.was)) { // stops at the first detail that says something else, as the rest may depend on it
+      if (i[k] === c.now[k]) continue;
+      if ((i[k] || '') !== c.was[k]) break;
+      next[k] = c.now[k];
+    }
+    if (Object.keys(c.was).some(k => next[k] !== i[k])) changed.push(next);
+  }
+  if (changed.length && !await commit(s => changed.forEach(i => s('items').put(i)))) return;
+  lists.forEach(k => meta.set(k, '1'));
+  if (changed.length && idle()) render();
 }
 async function addAdditions() {
   // Only for a stash already in use, so a brand new copy of the app starts empty.
