@@ -1,7 +1,7 @@
 'use strict';
 /* Everything is stored in this browser's IndexedDB. Nothing is sent anywhere. */
 
-const APP = 20; // the same number as VERSION in sw.js, shown in Settings
+const APP = 21; // the same number as VERSION in sw.js, shown in Settings
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -926,4 +926,5 @@ function watchUpdates() {
   }
   navigator.storage?.persist?.().catch(() => {});
   watchUpdates();
+  addAdditions().catch(console.error);
 })();
