@@ -10,6 +10,7 @@ const glaze = (id, name, brand, code, cone, finish, foodSafe, hex, has, more) =>
 const under = (id, name, brand, code, cone, hex, has) => ({ cat: 'glaze', kind: 'Underglaze', id: 'add-underglaze-' + id, name, brand, colorName: code, cone, hex, has, key: '' });
 const shop = url => ({ link: url, photo: url });
 const AMACO = 'Amaco', GOOD = 'https://goodearthclays.com/products/', KRUEGER = 'https://kruegerpottery.com/products/', STUDIO = 'https://craftonline.com.au/products/speedball-studio-plus-473ml-';
+const COTTON = { cat: 'yarn', name: 'I Love This Cotton!', brand: 'Hobby Lobby', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '180', grams: '99', notes: '100% cotton.', has: /love this/i };
 const ADDITIONS = {
 'additions-2027-01': [
   premier('Fruits Sock', 'fruits', '39670032695378', '2052-12 Strawberry', /premier|fruit/i),
@@ -37,47 +38,119 @@ const ADDITIONS = {
   { cat: 'yarn', id: 'add-sugar-hot-green', name: "Sugar'n Cream Super Size", brand: 'Lily', colorName: 'Hot Green', hex: '#8cc63f', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '200', grams: '113', notes: '100% cotton.', has: /sugar/i, key: 'hot green', link: 'https://www.yarnspirations.com/products/lily-sugarn-cream-super-size-yarn?variant=47071317819707', page: 'sugar-super', variant: '47071317819707' }
 ],
 'additions-2027-01-glazes': [
-  glaze('oil-spot', 'Cosmic Oil Spot', AMACO, 'PC-66', 'Cone 5-6', 'Gloss', 'Yes', '#2f332f', /oil ?spot/i, { ...shop(GOOD + 'pc-66-cosmic-oilspot'), notes: "Potter's Choice. Discontinued." }),
-  glaze('tea-dust', 'Cosmic Tea Dust', AMACO, 'PC-63', 'Cone 5-6', 'Satin', 'Yes', '#6b4a1f', /tea ?dust/i, { ...shop(GOOD + 'pc-63-cosmic-tea-dust'), notes: "Potter's Choice. Discontinued." }),
-  glaze('orion', 'Orion', 'Coyote', 'MBG174', 'Cone 5-6', 'Gloss', 'Check label', '#3d5a80', /orion/i, { ...shop(KRUEGER + 'mbg174'), notes: 'Constellation series. Brown where thin, blue where thick.' }),
+  glaze('oil-spot', 'Cosmic Oil Spot', AMACO, 'PC-66', 'Cone 5-6', 'Gloss', 'Yes', '#484537', /oil ?spot/i, { ...shop(GOOD + 'pc-66-cosmic-oilspot'), notes: "Potter's Choice. Discontinued." }),
+  glaze('tea-dust', 'Cosmic Tea Dust', AMACO, 'PC-63', 'Cone 5-6', 'Satin', 'Yes', '#443e2a', /tea ?dust/i, { ...shop(GOOD + 'pc-63-cosmic-tea-dust'), notes: "Potter's Choice. Discontinued." }),
+  glaze('orion', 'Orion', 'Coyote', 'MBG174', 'Cone 5-6', 'Gloss', 'Check label', '#655a4c', /orion/i, { ...shop(KRUEGER + 'mbg174'), notes: 'Constellation series. Brown where thin, blue where thick.' }),
   glaze('nt-br', 'Clear One Brushing', 'Mayco', 'NT-BR', 'Cone 06', 'Gloss', 'Yes', '#e4eef0', /nt-?br|clear one|mayco clear|clear brush/i, shop(KRUEGER + 'mayco-br')),
-  glaze('obsidian', 'Obsidian', 'Chrysanthos', '', 'Cone 6', 'Gloss', 'Check label', '#15171c', /obsidian/i, { ...shop('https://theclaydept.com/products/obsidian-stoneware-exotic-pint-cone-6'), notes: 'Can run, so keep the coats even and protect the shelf. Check the firing range on the jar.' }),
-  glaze('merlot', 'Smokey Merlot', AMACO, 'PC-57', 'Cone 5-6', 'Satin', 'Yes', '#5f4652', /merlot|melot/i, { ...shop(KRUEGER + 'amaco-pc57'), notes: "Potter's Choice.", qty: 2 }),
-  glaze('jasper', 'Blue Jasper Art', 'Western', '4538', 'Cone 5-6', 'Gloss', 'Yes', '#3f7286', /blue jasper/i, { ...shop(KRUEGER + 'western-4538p'), notes: 'Art glazes can run if applied thick.' }),
-  glaze('palladium', 'Palladium', AMACO, 'PC-4', 'Cone 5-6', 'Satin', 'No', '#8b8378', /pall?a?dium/i, { ...shop(KRUEGER + 'amaco-pc4'), notes: "Potter's Choice. Metallic, not food safe." }),
-  glaze('storm', 'Storm', AMACO, 'C-27', 'Cone 5-6', 'Celadon', 'Yes', '#1d3a4a', /(^| )storm( |$)/i, shop(KRUEGER + 'amaco-c27')),
-  glaze('mint', 'Satin Matte Mint', AMACO, 'SM-42', 'Cone 5-6', 'Satin', 'Yes', '#b5cf62', /mint/i, shop(KRUEGER + 'amaco-sm42')),
+  glaze('obsidian', 'Obsidian', 'Chrysanthos', '', 'Cone 6', 'Gloss', 'Check label', '#2f2825', /obsidian/i, { ...shop('https://theclaydept.com/products/obsidian-stoneware-exotic-pint-cone-6'), notes: 'Can run, so keep the coats even and protect the shelf. Check the firing range on the jar.' }),
+  glaze('merlot', 'Smokey Merlot', AMACO, 'PC-57', 'Cone 5-6', 'Satin', 'Yes', '#6b585f', /merlot|melot/i, { ...shop(KRUEGER + 'amaco-pc57'), notes: "Potter's Choice.", qty: 2 }),
+  glaze('jasper', 'Blue Jasper Art', 'Western', '4538', 'Cone 5-6', 'Gloss', 'Yes', '#303c47', /blue jasper/i, { ...shop(KRUEGER + 'western-4538p'), notes: 'Art glazes can run if applied thick.' }),
+  glaze('palladium', 'Palladium', AMACO, 'PC-4', 'Cone 5-6', 'Satin', 'No', '#c3b594', /pall?a?dium/i, { ...shop(KRUEGER + 'amaco-pc4'), notes: "Potter's Choice. Metallic, not food safe." }),
+  glaze('storm', 'Storm', AMACO, 'C-27', 'Cone 5-6', 'Celadon', 'Yes', '#1f3a42', /(^| )storm( |$)/i, shop(KRUEGER + 'amaco-c27')),
+  glaze('mint', 'Satin Matte Mint', AMACO, 'SM-42', 'Cone 5-6', 'Satin', 'Yes', '#b9cc67', /mint/i, shop(KRUEGER + 'amaco-sm42')),
   glaze('berry-pop', 'Studio Plus Berry Pop', 'Speedball', '', 'Cone 06-05', 'Gloss', 'Yes', '#dd7f92', /ber+y pop/i, { photo: STUDIO + 'berry-pop' }),
-  glaze('caribbean', 'Studio Plus Caribbean', 'Speedball', '', 'Cone 06-05', 'Gloss', 'Yes', '#6cb9c2', /caribbean/i, { photo: STUDIO + 'caribbean' }),
+  glaze('caribbean', 'Studio Plus Caribbean', 'Speedball', '', 'Cone 06-05', 'Gloss', 'Yes', '#88d0cd', /caribbean/i, { photo: STUDIO + 'caribbean' }),
   glaze('morning-fog', 'Studio Plus Morning Fog', 'Speedball', '', 'Cone 06-05', 'Gloss', 'Yes', '#a3ab9d', /morning fog/i, { photo: STUDIO + 'morning-fog' }),
   { cat: 'glaze', kind: 'Underglaze', id: 'add-underglaze-black', name: 'Black underglaze', brand: 'Speedball', colorName: 'Black', cone: 'Cone 05-6', hex: '#1b1b1b', notes: 'For greenware or bisque.', has: /speedball.*black|black.*speedball/i, key: '' },
-  glaze('tuxedo', 'Stroke & Coat Tuxedo', 'Mayco', 'SC-15', 'Cone 06-6', 'Gloss', 'Yes', '#1c1c1e', /tuxedo/i),
-  glaze('cotton-tail', 'Stroke & Coat Cotton Tail', 'Mayco', 'SC-16', 'Cone 06-6', 'Gloss', 'Yes', '#f7f5ef', /cotton ?tail/i),
-  glaze('thin-white', '3D Thin Trailing Glaze', 'Chrysanthos', 'White', '', '', 'Check label', '#f4f2ec', /3d.*trail/i, { key: 'white', notes: 'Comes in low fire and high fire (H) versions, so copy the cone from the bottle. Use with a clear glaze.' }),
-  glaze('thin-green', '3D Thin Trailing Glaze', 'Chrysanthos', 'Green', '', '', 'Check label', '#3f8f4f', /3d.*trail/i, { key: 'green', notes: 'Comes in low fire and high fire (H) versions, so copy the cone from the bottle. Use with a clear glaze.' }),
-  glaze('copper-adventurine', 'Elements Copper Adventurine', 'Mayco', 'EL-121', 'Cone 06-6', 'Gloss', 'Yes', '#4a2f22', /copper a[dv]/i),
-  glaze('black-ice', 'Elements Black Ice', 'Mayco', 'EL-120', 'Cone 06-6', 'Gloss', 'No', '#23262b', /black ice/i, { notes: 'Not dinnerware safe.' }),
-  glaze('lustre-green', 'Elements Lustre Green', 'Mayco', 'FN-219', 'Cone 06-6', 'Gloss', 'No', '#3d4a2c', /lust(re|er) green/i, { notes: 'Not dinnerware safe. Moves a lot, so go thin near the bottom.' }),
-  glaze('dark-flux', 'Dark Flux', 'Mayco', 'SW-402', 'Cone 5-6', 'Gloss', 'Yes', '#5a4030', /dark flux/i, { notes: 'Makes other glazes flow. Health caution label.' }),
+  glaze('tuxedo', 'Stroke & Coat Tuxedo', 'Mayco', 'SC-15', 'Cone 06-6', 'Gloss', 'Yes', '#0b0b0b', /tuxedo/i),
+  glaze('cotton-tail', 'Stroke & Coat Cotton Tail', 'Mayco', 'SC-16', 'Cone 06-6', 'Gloss', 'Yes', '#dadbd5', /cotton ?tail/i),
+  glaze('thin-white', '3D Thin Trailing Glaze', 'Chrysanthos', 'White', 'Cone 4-8', '', 'Check label', '#f4f2ec', /3d.*trail/i, { key: 'white', notes: 'High fire. Use with a clear glaze.' }),
+  glaze('thin-green', '3D Thin Trailing Glaze', 'Chrysanthos', 'Green', 'Cone 4-8', '', 'Check label', '#5d6851', /3d.*trail/i, { key: 'green', notes: 'High fire. Use with a clear glaze.' }),
+  glaze('copper-adventurine', 'Elements Copper Adventurine', 'Mayco', 'EL-121', 'Cone 06-6', 'Gloss', 'Yes', '#4e2b15', /copper a[dv]/i),
+  glaze('black-ice', 'Elements Black Ice', 'Mayco', 'EL-120', 'Cone 06-6', 'Gloss', 'No', '#181817', /black ice/i, { notes: 'Not dinnerware safe.' }),
+  glaze('lustre-green', 'Elements Lustre Green', 'Mayco', 'FN-219', 'Cone 06-6', 'Gloss', 'No', '#1c4013', /lust(re|er) green/i, { notes: 'Not dinnerware safe. Moves a lot, so go thin near the bottom.' }),
+  glaze('dark-flux', 'Dark Flux', 'Mayco', 'SW-402', 'Cone 5-6', 'Gloss', 'Yes', '#3f1e20', /dark flux/i, { notes: 'Makes other glazes flow. Health caution label.' }),
   glaze('clear-flux', 'Clear Flux', 'Mayco', 'SW-407', 'Cone 5-6', 'Gloss', 'Yes', '#dfe5e2', /clear flux/i, { notes: 'Makes other glazes flow.' }),
-  under('pansy-purple', 'Fundamentals Pansy Purple', 'Mayco', 'UG-94', 'Cone 06-10', '#5b3a86', /pansy purple/i),
-  under('bright-yellow', 'Fundamentals Bright Yellow', 'Mayco', 'UG-46', 'Cone 06-10', '#f6cf1f', /bright yellow/i),
-  under('electra-blue', 'Fundamentals Electra Blue', 'Mayco', 'UG-19', 'Cone 06-10', '#1f4fa8', /electra blue/i),
-  under('fire-engine-red', 'Fundamentals Fire Engine Red', 'Mayco', 'UG-206', 'Cone 06-10', '#c8202b', /fire engine red/i),
-  under('bright-blue', 'Fundamentals Bright Blue', 'Mayco', 'UG-97', 'Cone 06-10', '#2468c4', /bright blue/i),
-  under('leaf-green', 'Fundamentals Leaf Green', 'Mayco', 'UG-21', 'Cone 06-10', '#3f7d3a', /leaf green/i),
+  under('pansy-purple', 'Fundamentals Pansy Purple', 'Mayco', 'UG-94', 'Cone 06-10', '#685283', /pansy purple/i),
+  under('bright-yellow', 'Fundamentals Bright Yellow', 'Mayco', 'UG-46', 'Cone 06-10', '#c6ab03', /bright yellow/i),
+  under('electra-blue', 'Fundamentals Electra Blue', 'Mayco', 'UG-19', 'Cone 06-10', '#5d8ba8', /electra blue/i),
+  under('fire-engine-red', 'Fundamentals Fire Engine Red', 'Mayco', 'UG-206', 'Cone 06-10', '#ba2c0a', /fire engine red/i),
+  under('bright-blue', 'Fundamentals Bright Blue', 'Mayco', 'UG-97', 'Cone 06-10', '#5773a8', /bright blue/i),
+  under('leaf-green', 'Fundamentals Leaf Green', 'Mayco', 'UG-21', 'Cone 06-10', '#414d20', /leaf green/i),
   under('medium-blue', 'Velvet Medium Blue', 'Amaco', 'V-326', 'Cone 05-10', '#2c5fb0', /medium blue/i)
 ],
 'additions-2027-01-sinfonia': [
   { cat: 'yarn', id: 'add-sinfonia-bosque', qty: 4, name: 'Sinfonia Matizado', brand: 'Omega', colorName: 'Bosque', colorStyle: 'Variegated', material: 'Cotton', weight: '2 Sport', yardage: '218', grams: '100', notes: '100% mercerized cotton. Color 846.', has: /sinfonia/i },
   { cat: 'tools', id: 'add-hot-fix', name: 'Hot fix rhinestoner', crafts: ['Sewing'], group: 'Rhinestone tools', has: /hot[ -]?fix|rhinestoner/i, key: '' }
+],
+'additions-2027-01-cotton': [
+  { ...COTTON, id: 'add-cotton-black', colorName: 'Black', hex: '#1a1a1a' },
+  { ...COTTON, id: 'add-cotton-true-red', colorName: 'True Red', hex: '#c01f2e' },
+  { ...COTTON, id: 'add-cotton-forest-green', colorName: 'Forest Green', hex: '#1f4a33', key: 'forest green', qty: 2 },
+  { ...COTTON, id: 'add-cotton-sage', colorName: 'Sage', hex: '#9caf88' },
+  { ...COTTON, id: 'add-cotton-harvest', name: 'I Love This Cotton! Prints', colorName: 'Harvest', colorStyle: 'Variegated', hex: '#d9742b', hexes: ['#d9742b', '#b3282d', '#e5b93c', '#6b3f73'], yardage: '', grams: '', notes: 'Partial skein, needs weighing. Yards left = grams x 1.8. A full skein is 85 g and 153 yards.' }
 ]
+};
+// The makers' own swatches, for glazes from the lists above. pic: the maker's photo. was: what the app first put there, replaced only if nobody has changed it.
+const THIN = 'Comes in low fire and high fire (H) versions, so copy the cone from the bottle. Use with a clear glaze.';
+const SWATCHES = {
+  'add-glaze-oil-spot': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/2100/3278/PC_CosmicOilspot_6x6Labeltile_WEB__76300.1663170137.jpg', was: { hex: '#2f332f' } },
+  'add-glaze-tea-dust': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/2097/3275/PC-63_Cosmic_Tea_Dust__35816.1663169398.jpg', was: { hex: '#6b4a1f' } },
+  'add-glaze-merlot': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/488/2622/PC-57_6x6_Label_Tile_Chip-hires__19436.1659464243.jpg', was: { hex: '#5f4652' } },
+  'add-glaze-palladium': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/476/2646/PC-4_6x6_Label_Tile_Chip-hires__03947.1659465701.jpg', was: { hex: '#8b8378' } },
+  'add-glaze-storm': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/401/2760/C-27_Storm__17300.1659539695.jpg', was: { hex: '#1d3a4a' } },
+  'add-glaze-mint': { pic: 'https://cdn11.bigcommerce.com/s-a0h9fhqogk/images/stencil/1280x1280/products/660/3849/ProductImages_SM-42__20166.1722961793.jpg', was: { hex: '#b5cf62' } },
+  'add-glaze-caribbean': { pic: 'https://cdn11.bigcommerce.com/s-glqkoqulcz/images/stencil/1280x1280/products/558/1954/Caribbean_Cone-05-rollover__10646.1779476891.jpg', was: { hex: '#6cb9c2' } },
+  'add-glaze-obsidian': { was: { hex: '#15171c' } },
+  'add-glaze-orion': { was: { hex: '#3d5a80' } },
+  'add-glaze-jasper': { was: { hex: '#3f7286' } },
+  'add-glaze-copper-adventurine': { was: { hex: '#4a2f22' } },
+  'add-glaze-black-ice': { was: { hex: '#23262b' } },
+  'add-glaze-lustre-green': { was: { hex: '#3d4a2c' } },
+  'add-glaze-dark-flux': { was: { hex: '#5a4030' } },
+  'add-glaze-tuxedo': { was: { hex: '#1c1c1e' } },
+  'add-glaze-cotton-tail': { was: { hex: '#f7f5ef' } },
+  'add-glaze-thin-green': { was: { hex: '#3f8f4f', cone: '', notes: THIN } },
+  'add-underglaze-pansy-purple': { was: { hex: '#5b3a86' } },
+  'add-underglaze-bright-yellow': { was: { hex: '#f6cf1f' } },
+  'add-underglaze-electra-blue': { was: { hex: '#1f4fa8' } },
+  'add-underglaze-fire-engine-red': { was: { hex: '#c8202b' } },
+  'add-underglaze-bright-blue': { was: { hex: '#2468c4' } },
+  'add-underglaze-leaf-green': { was: { hex: '#3f7d3a' } },
+  'add-glaze-thin-white': { was: { cone: '', notes: THIN } }
 };
 
 // The color is checked by its last word or number, so "Strawberry" and "2052-12 Strawberry" count as the same.
 function alreadyHave(a) {
   const key = a.key ?? (a.colorName ? a.colorName.match(/(?:purple onion|cotton candy|\d+|[a-z]+)$/i)[0].toLowerCase() : '');
   return data.items.some(i => i.id === a.id || (a.variant && (i.link || '').includes(a.variant)) || (i.cat === a.cat && a.has.test([i.name, i.brand, i.link].join(' ')) && (!key || [i.name, i.colorName].join(' ').toLowerCase().split(/[^a-z0-9]+/).join(' ').match(new RegExp(`(^| |[a-z])${key}( |$)`)))));
+}
+const readMakerPhoto = src => readShopPhoto({ images: [{ src }] });
+async function readAdditionPhoto(a, shops = {}) {
+  const p = await (shops[a.page || a.photo] ||= readShop(a.photo || a.link)), v = p && (a.variant ? p.variants.find(x => x.id === a.variant) : p.variants[0]);
+  return v ? readShopPhoto(p, v) : null;
+}
+// Puts the makers' swatches on glazes an earlier update added. A photo or detail the person has changed is left alone.
+async function addSwatches() {
+  const KEY = 'swatches-2027-01', tries = Number(meta.get(KEY)) || 0; // gives up after three tries
+  if (tries >= 3 || !data.items.length || navigator.onLine === false) return;
+  const list = Object.values(ADDITIONS).flat().filter(a => SWATCHES[a.id] && data.items.some(i => i.id === a.id)), photos = {};
+  let missed = false;
+  await Promise.all(list.filter(a => SWATCHES[a.id].pic).map(async a => {
+    const mine = data.items.find(i => i.id === a.id).thumb && await getPhoto(a.id), maker = await readMakerPhoto(SWATCHES[a.id].pic);
+    if (!maker) { missed = true; return; }
+    if (mine === maker.full) return;
+    if (mine) {
+      const shop = await readAdditionPhoto(a); // only the shop photo the app itself saved may be replaced
+      if (!shop) missed = true;
+      if (shop?.full !== mine) return;
+    }
+    photos[a.id] = { ...maker, mine };
+  }));
+  const changed = [];
+  for (const a of list) {
+    const i = data.items.find(x => x.id === a.id), next = { ...i }, pic = photos[a.id];
+    if (!i) continue;
+    for (const [k, was] of Object.entries(SWATCHES[a.id].was)) if ((i[k] || '') === was && !(k === 'hex' && i.hexes)) next[k] = a[k];
+    const same = pic && (pic.mine ? i.thumb && await getPhoto(a.id) === pic.mine : !i.thumb);
+    if (same) next.thumb = pic.thumb;
+    if (same || Object.keys(next).some(k => next[k] !== i[k])) changed.push([next, same && pic.full]);
+  }
+  if (changed.length && !await commit(s => changed.forEach(([i, full]) => { s('items').put(i); if (full) s('photos').put({ id: i.id, data: full }); }))) return;
+  meta.set(KEY, String(missed ? tries + 1 : 3));
+  if (!changed.length) return;
+  if (idle()) render();
+  toast(`Swatches updated on ${changed.length} ${changed.length === 1 ? 'glaze' : 'glazes'}`);
 }
 async function addAdditions() {
   // Only for a stash already in use, so a brand new copy of the app starts empty.
@@ -86,8 +159,7 @@ async function addAdditions() {
   const todo = wanted.filter(a => !alreadyHave(a));
   const shops = {}, photos = {};
   await Promise.all(todo.filter(a => a.variant || a.photo).map(async a => {
-    const p = await (shops[a.page || a.photo] ||= readShop(a.photo || a.link)), v = p && (a.variant ? p.variants.find(x => x.id === a.variant) : p.variants[0]);
-    const photo = v && await readShopPhoto(p, v);
+    const maker = SWATCHES[a.id]?.pic, photo = (maker && await readMakerPhoto(maker)) || await readAdditionPhoto(a, shops);
     if (photo) photos[a.id] = photo;
   }));
   const fresh = todo.filter(a => !alreadyHave(a)), now = Date.now(); // look again: something may have been saved meanwhile
