@@ -11,6 +11,10 @@ const under = (id, name, brand, code, cone, hex, has) => ({ cat: 'glaze', kind: 
 const shop = url => ({ link: url, photo: url });
 const AMACO = 'Amaco', GOOD = 'https://goodearthclays.com/products/', KRUEGER = 'https://kruegerpottery.com/products/', STUDIO = 'https://craftonline.com.au/products/speedball-studio-plus-473ml-';
 const COTTON = { cat: 'yarn', name: 'I Love This Cotton!', brand: 'Hobby Lobby', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '180', grams: '99', notes: '100% cotton.', has: /love this/i };
+const sockNeedle = (us, mm) => {
+  const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in' };
+  return { cat: 'tools', id: 'add-circular-9in-us-' + us, name: needleName(a), group: 'Needles and hooks', crafts: ['Fiber arts'], ...a, has: new RegExp(`^(?=.*\\bus ?${us.replace('.', '\\.')}(?![\\d.]))(?=.*circular)(?=.*\\b9[ -]?in)`, 'i'), key: '' };
+};
 const ADDITIONS = {
 'additions-2027-01': [
   premier('Fruits Sock', 'fruits', '39670032695378', '2052-12 Strawberry', /premier|fruit/i),
@@ -79,6 +83,13 @@ const ADDITIONS = {
   { ...COTTON, id: 'add-cotton-forest-green', colorName: 'Forest Green', hex: '#1f4a33', key: 'forest green', qty: 2 },
   { ...COTTON, id: 'add-cotton-sage', colorName: 'Sage', hex: '#9caf88' },
   { ...COTTON, id: 'add-cotton-harvest', name: 'I Love This Cotton! Prints', colorName: 'Harvest', colorStyle: 'Variegated', hex: '#d9742b', hexes: ['#d9742b', '#b3282d', '#e5b93c', '#6b3f73'], yardage: '', grams: '', notes: 'Partial skein, needs weighing. Yards left = grams x 1.8. A full skein is 85 g and 153 yards.' }
+],
+'additions-2027-01-needles': [
+  sockNeedle('1', '2.25'),
+  sockNeedle('1.5', '2.5'),
+  sockNeedle('2', '2.75'),
+  sockNeedle('2.5', '3'),
+  sockNeedle('3', '3.25')
 ]
 };
 // The makers' own swatches, for glazes from the lists above. pic: the maker's photo. was: what the app first put there, replaced only if nobody has changed it.
