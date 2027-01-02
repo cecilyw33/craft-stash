@@ -13,6 +13,14 @@ const AMACO = 'Amaco', GOOD = 'https://goodearthclays.com/products/', KRUEGER = 
 const COTTON = { cat: 'yarn', name: 'I Love This Cotton!', brand: 'Hobby Lobby', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '180', grams: '99', notes: '100% cotton.', has: /love this/i };
 const WOOL_FREE = { ...PREMIER, qty: 1, name: 'Wool-Free Sock', notes: '93% acrylic, 7% PBT. Discontinued.', has: /wool[ -]?free/i };
 const YUZAWAYA = 'https://cdn.shopify.com/s/files/1/0649/7314/4202/files/', LION = 'https://www.lionbrand.com/products/', LION_PIC = 'https://cdn.shopify.com/s/files/1/0286/1504/9309/';
+const FREE_SOCK = { colorName: 'D77-02', name: 'World Selection Free Sock Cotton', material: 'Cotton blend', yardage: '459', grams: '100', notes: '41% cotton, 39% wool, 13% nylon, 7% elastane. Made for Yuzawaya in Japan.', link: 'https://world.yuzawaya.shop/products/313-53-003-002' };
+const SWEET_2 = { name: 'World Festa Sweet Cotton', colorName: '2', colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '525', grams: '200', notes: '74% cotton, 26% acrylic. Made for Yuzawaya in Japan.', link: 'https://world.yuzawaya.shop/products/310-02-014-001', hex: '#efebe2', hexes: ['#efebe2', '#3d4a66', '#9aa35c'] };
+const SUGAR_WHITE = { name: "Sugar'n Cream Super Size", yardage: '200', grams: '113', link: 'https://www.yarnspirations.com/products/lily-sugarn-cream-super-size-yarn', qty: 3 };
+const SUGAR = { cat: 'yarn', name: "Sugar'n Cream", brand: 'Lily', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '120', grams: '71', notes: '100% cotton.', has: /sugar/i };
+const PEACHES = { ...SUGAR, name: 'Peaches & Creme', brand: 'Peaches & Creme', has: /peaches/i };
+const PALETTE = { cat: 'yarn', name: 'Palette', brand: 'Knit Picks', colorStyle: 'Solid', material: 'Wool', weight: '1 Fingering', yardage: '231', grams: '50', notes: '100% Peruvian Highland wool.', has: /palette|knit ?picks/i };
+const LOVEY = { cat: 'kits', brand: 'DMC', craft: 'Knitting', notes: 'Plush topper with a 40 g ball of DK acrylic yarn, about 153 yards. Uses US 6 (4 mm) needles.', status: 'Unopened', has: /lovey/i };
+const LILY = 'https://www.yarnspirations.com/products/lily-sugarn-cream-the-original-yarn?variant=', LILY_PIC = 'https://cdn.shopify.com/s/files/1/0711/5132/1403/products/';
 const sockNeedle = (us, mm) => {
   const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in', material: 'Metal' };
   return { cat: 'tools', id: 'add-circular-9in-us-' + us, name: needleName(a), group: 'Needles and hooks', crafts: ['Fiber arts'], ...a, has: new RegExp(`^(?=.*\\bus ?${us.replace('.', '\\.')}(?![\\d.]))(?=.*circular)(?=.*\\b9[ -]?in)`, 'i'), key: '' };
@@ -36,7 +44,7 @@ const ADDITIONS = {
   { cat: 'kits', id: 'add-kit-checks', name: 'Checks & Stripes crochet socks', brand: "Annie's Hook & Needle Kit Club", craft: 'Crochet', status: 'Unopened', has: /checks/i }
 ],
 'additions-2027-01-socks': [
-  { cat: 'yarn', id: 'add-world-free-sock', name: 'World Selection Free Sock', brand: 'Yuzawaya', colorName: 'Blue and purple', hex: '#3f6fc4', hexes: ['#3f6fc4', '#7d4fa8'], colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', notes: 'Made for Yuzawaya in Japan. Several versions exist, so copy the yardage from the label.', has: /world selection|yuzawaya/i, key: '' },
+  { cat: 'yarn', id: 'add-world-free-sock', ...FREE_SOCK, brand: 'Yuzawaya', hex: '#3f6fc4', hexes: ['#3f6fc4', '#7d4fa8'], colorStyle: 'Self-striping', weight: '1 Fingering', pic: YUZAWAYA + '313-53-003-002_1.jpg', has: /world selection|yuzawaya/i, key: '' },
   { cat: 'yarn', id: 'add-viola', name: 'Viola', brand: 'Schachenmayr nomotta', colorName: 'F1039', colorStyle: 'Tweed', material: 'Acrylic', weight: '2 Sport', yardage: '159', grams: '50', notes: '75% acrylic, 18% cotton, 7% nylon. Discontinued.', has: /viola/i, key: '' },
   { cat: 'yarn', id: 'add-wool-free-berry', name: 'Wool-Free Sock Stripes', brand: 'Premier Yarns', colorName: 'Berry Stripes', colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '235', grams: '50', notes: '93% acrylic, 7% PBT. Discontinued.', has: /wool[ -]?free/i, key: 'berry' },
   { cat: 'yarn', id: 'add-kroy-55301', name: 'Kroy Socks Stripes', brand: 'Patons', colorName: '55301', colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', yardage: '166', grams: '50', notes: '75% wool, 25% nylon.', has: /kroy/i },
@@ -95,16 +103,35 @@ const ADDITIONS = {
 ],
 'additions-2027-01-yarn': [
   { cat: 'yarn', id: 'add-sweet-cotton-7', name: 'World Festa Sweet Cotton', brand: 'Yuzawaya', colorName: '7', hex: '#f1e9e2', hexes: ['#f1e9e2', '#dd5670', '#7cc4b4', '#eba06c'], colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '525', grams: '200', notes: '74% cotton, 26% acrylic. Made for Yuzawaya in Japan.', has: /sweet cotton|world fi?esta/i, link: 'https://world.yuzawaya.shop/products/310-02-014-005', pic: YUZAWAYA + '310-02-014-005_1.jpg' },
-  { cat: 'yarn', id: 'add-world-festa-2', name: 'World Festa', brand: 'Yuzawaya', colorName: '2', notes: 'World Festa is a whole range of yarns, so copy the yarn name, weight and length from the label.', has: /sweet cotton|world fi?esta/i },
+  { cat: 'yarn', id: 'add-world-festa-2', brand: 'Yuzawaya', ...SWEET_2, has: /sweet cotton|world fi?esta/i, pic: YUZAWAYA + '310-02-014-001_1.jpg' },
   { cat: 'yarn', id: 'add-superwash-sage', name: 'LB Collection Superwash Merino', brand: 'Lion Brand', colorName: 'Sage', hex: '#4b7067', colorStyle: 'Solid', material: 'Merino', weight: '3 DK', yardage: '306', grams: '100', notes: '100% superwash merino wool. Lion Brand also calls it sport weight.', has: /superwash|lb collection/i, link: LION + 'lb-collection-superwash-merino-yarn?variant=32420946542685', pic: LION_PIC + 'products/SK-486-173-min.jpg' },
   { cat: 'yarn', id: 'add-fluffily-001', name: 'Creative Fluffily DK', brand: 'Rico Design', colorName: '001 Cream', hex: '#f3ecdc', colorStyle: 'Solid', material: 'Cotton blend', weight: '3 DK', yardage: '459', grams: '150', notes: '40% cotton, 30% polyester, 20% acrylic, 10% wool.', has: /fluff/i, key: '(001|cream)' },
-  { cat: 'yarn', id: 'add-sugar-white', qty: 2, name: "Sugar'n Cream", brand: 'Lily', colorName: 'White', hex: '#f6f5f1', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '120', grams: '71', notes: '100% cotton.', has: /sugar/i, link: 'https://www.yarnspirations.com/products/lily-sugarn-cream-the-original-yarn?variant=47070195712315', pic: 'https://cdn.shopify.com/s/files/1/0711/5132/1403/products/10200100001.jpg' },
+  { cat: 'yarn', id: 'add-sugar-white', ...SUGAR_WHITE, brand: 'Lily', colorName: 'White', hex: '#f6f5f1', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', notes: '100% cotton.', has: /sugar/i, pic: 'https://cdn.shopify.com/s/files/1/0711/5132/1403/products/10200100001.jpg' },
   { ...WOOL_FREE, id: 'add-wool-free-12', colorName: '12 Timeless', key: '12' },
   { ...WOOL_FREE, id: 'add-wool-free-rainforest', colorName: 'Rainforest', key: 'rain ?forest' },
   { cat: 'yarn', id: 'add-mandala-string-harmony', name: 'Mandala String', brand: 'Lion Brand', colorName: 'Harmony', hex: '#b48cc4', hexes: ['#b48cc4', '#5fd0cd', '#7f9cc0'], colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '350', grams: '100', notes: '100% acrylic.', has: /mandala/i, link: LION + 'mandala-string-yarn?variant=41081393840221', pic: LION_PIC + 'files/Sk-557-207.jpg' },
   { cat: 'yarn', id: 'add-real-denim-12', name: 'Real Denim', brand: 'Yuzawaya', colorName: '12 Indigo', hex: '#1f5478', colorStyle: 'Solid', material: 'Cotton', weight: '2 Sport', yardage: '454', grams: '100', notes: '100% cotton. Made for Yuzawaya in Japan.', has: /real denim/i, key: '(12|indigo)', link: 'https://world.yuzawaya.shop/en/products/spring-summeryarn-real-denim-12th-color-indigo', pic: YUZAWAYA + '1_000000137573.jpg' },
   { cat: 'yarn', id: 'add-mignon-silver', qty: 4, name: 'Mignon', brand: 'Panami', colorName: '605 Silver', hex: '#aaa8a4', colorStyle: 'Solid', material: 'Nylon', weight: '3 DK', yardage: '55', grams: '19', notes: '100% nylon metallic tape yarn. Hook 3 to 4 mm.', has: /mignon/i, link: 'https://world.yuzawaya.shop/en/products/spring-summeryarn-mignon-silver-605-panami-panami-takagi-textile', pic: YUZAWAYA + '311-41-003-006_1.jpg' },
   { cat: 'yarn', id: 'add-shine-iris', name: 'Shine Sport', brand: 'Knit Picks', colorName: 'Iris', hex: '#6d5fae', colorStyle: 'Solid', material: 'Cotton blend', weight: '2 Sport', yardage: '110', grams: '50', notes: '60% Pima cotton, 40% Modal.', has: /shine/i }
+],
+'additions-2027-01-yarn-2': [
+  { ...SUGAR, id: 'add-sugar-teal', qty: 2, colorName: 'Teal', hex: '#1f6f75', link: LILY + '47070370234683', pic: LILY_PIC + '10200101133.jpg' },
+  { ...SUGAR, id: 'add-sugar-overcast', colorName: 'Overcast', hex: '#8a8481', link: LILY + '47070369939771', pic: LILY_PIC + '10200101042.jpg' },
+  { ...WOOL_FREE, id: 'add-wool-free-oceanic', colorName: 'Oceanic' },
+  { cat: 'yarn', id: 'add-vel-luxe-marigold', name: 'Vel-Luxe', brand: 'Lion Brand', colorName: 'Marigold', hex: '#eca22f', colorStyle: 'Solid', material: 'Chenille', weight: '4 Worsted', yardage: '246', grams: '150', notes: '100% polyester. Discontinued.', has: /vel-?\s?lux/i, link: LION + 'vel-luxe-yarn?variant=32421680414813', pic: LION_PIC + 'products/536-158.jpg' },
+  { cat: 'yarn', id: 'add-lion-bamboo-army', name: 'Bamboo yarn', brand: 'Lion Brand', colorName: 'Army Green', hex: '#5a6141', colorStyle: 'Solid', material: 'Bamboo', notes: 'Lion Brand makes several bamboo yarns, so copy the yarn name, weight and length from the label.', has: /bamboo|truboo|coboo|nuboo/i, key: 'army' },
+  { cat: 'yarn', id: 'add-pima-seaglass', name: 'Pima Cotton', brand: 'Lion Brand', colorName: 'Seaglass', hex: '#e4ddcf', hexes: ['#e4ddcf', '#d8ab3d', '#a8653f', '#9d9f9b'], colorStyle: 'Variegated', material: 'Cotton', weight: '4 Worsted', yardage: '157', grams: '85', notes: '100% Pima cotton.', has: /pr?ima/i, link: LION + 'lion-brand-r-pima-cotton-yarn?variant=39322442367069', pic: LION_PIC + 'products/SK-762-505.jpg' },
+  { cat: 'yarn', id: 'add-hedgehog-ghost', qty: 2, name: 'Sock Yarn', brand: 'Hedgehog Fibres', colorName: 'Ghost', hex: '#dccbd1', colorStyle: 'Solid', material: 'Merino', weight: '1 Fingering', yardage: '437', grams: '100', notes: '90% superwash merino, 10% nylon. Hand dyed.', has: /hedgehog/i, link: 'https://www.woolandcompany.com/products/hedgehog-fibres-sock-ghost', pic: 'https://cdn.shopify.com/s/files/1/0527/2620/2517/files/ce9409b0f8c23710f703968015f8e184.jpg' },
+  { cat: 'yarn', id: 'add-lion-cotton-white', qty: 2, name: 'Lion Cotton', brand: 'Lion Brand', colorName: 'White', hex: '#f6f5f1', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '236', grams: '142', notes: '100% cotton. Discontinued.', has: /lion.*cotton|cotton.*lion/i },
+  { ...PEACHES, id: 'add-peaches-orchid', colorName: 'Orchid', hex: '#b784c4' },
+  { ...PEACHES, id: 'add-peaches-spring-coral', colorName: 'Spring Coral', hex: '#f5866f' },
+  { cat: 'yarn', id: 'add-mandala-string-beats', name: 'Mandala String', brand: 'Lion Brand', colorName: 'Beats', hex: '#f07c6c', hexes: ['#f07c6c', '#efb92f', '#9fdcd3', '#6a4b9a'], colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '350', grams: '100', notes: '100% acrylic.', has: /mandala/i, link: LION + 'mandala-string-yarn?variant=41081393938525', pic: LION_PIC + 'files/SK-557-213-min.jpg' },
+  { ...PALETTE, id: 'add-palette-hyacinth', colorName: 'Hyacinth', hex: '#a98bb8', link: 'https://www.knitpicks.com/hyacinth/p/23721' },
+  { ...PALETTE, id: 'add-palette-light-pink', colorName: 'Light pink, name unknown', hex: '#f2c4cf', key: 'light pink' },
+  { cat: 'yarn', id: 'add-comfy-spring-meadow', name: 'Comfy Cotton Blend', brand: 'Lion Brand', colorName: 'Spring Meadow', hex: '#7f9f45', hexes: ['#7f9f45', '#4fb3c4', '#3f6b3a'], colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '392', grams: '200', notes: '50% cotton, 50% polyester. Discontinued.', has: /comfy/i, link: LION + 'comfy-cotton-blend-yarn?variant=32421588467805', pic: LION_PIC + 'products/comfy_cotton_blend_756_706.jpg' },
+  { cat: 'yarn', id: 'add-mercer-crochet', name: 'Mercer Crochet thread', brand: 'J&P Coats', material: 'Cotton', weight: '0 Lace', notes: 'Crochet cotton came in many sizes and lengths, so copy the color, size and yards from the label.', has: /mercer/i, key: '' },
+  { ...LOVEY, id: 'add-lovey-monkey', name: 'Lovey Tops Monkey', key: 'monkey' },
+  { ...LOVEY, id: 'add-lovey-lamb', name: 'Lovey Tops Lamb', key: 'lamb' }
 ]
 };
 // The makers' own swatches, for glazes from the lists above. pic: the maker's photo. was: what the app first put there, replaced only if nobody has changed it.
@@ -181,10 +208,17 @@ async function addSwatches() {
 // Details learned after a supply was added. Each is filled in once, and only where nobody has changed it.
 const CORRECTIONS = {
   'metal-needles-2027-01': ADDITIONS['additions-2027-01-needles'].map(a => ({ id: a.id, was: { material: '', name: needleName({ ...a, material: '' }) }, now: { material: a.material, name: a.name } })),
-  'viola-color-2027-01': [{ id: 'add-viola', was: { colorName: 'Maybe K1039' }, now: { colorName: 'F1039' } }]
+  'viola-color-2027-01': [{ id: 'add-viola', was: { colorName: 'Maybe K1039' }, now: { colorName: 'F1039' } }],
+  'yarn-details-2027-01': [
+    { id: 'add-world-festa-2', pic: YUZAWAYA + '310-02-014-001_1.jpg', was: { name: 'World Festa', colorName: '2', colorStyle: '', material: '', weight: '', yardage: '', grams: '', notes: 'World Festa is a whole range of yarns, so copy the yarn name, weight and length from the label.', link: '', hex: '', hexes: '' }, now: SWEET_2 },
+    { id: 'add-sugar-white', was: { name: "Sugar'n Cream", yardage: '120', grams: '71', link: LILY + '47070195712315', qty: 2 }, now: SUGAR_WHITE },
+    { id: 'add-world-free-sock', pic: YUZAWAYA + '313-53-003-002_1.jpg', was: { colorName: 'Blue and purple', name: 'World Selection Free Sock', material: 'Wool blend', yardage: '', grams: '', notes: 'Made for Yuzawaya in Japan. Several versions exist, so copy the yardage from the label.', link: '' }, now: FREE_SOCK }
+  ]
 };
 async function addCorrections() {
-  const lists = Object.keys(CORRECTIONS).filter(k => !meta.get(k)), changed = [];
+  const lists = Object.keys(CORRECTIONS).filter(k => !meta.get(k)), changed = [], photos = {};
+  // pic: a photo for a supply that has none, added along with its details.
+  await Promise.all(lists.flatMap(k => CORRECTIONS[k]).filter(c => c.pic && item(c.id) && !item(c.id).thumb).map(async c => { photos[c.id] = await readMakerPhoto(c.pic); }));
   for (const c of lists.flatMap(k => CORRECTIONS[k])) {
     const i = item(c.id), next = { ...i };
     if (!i) continue;
@@ -193,9 +227,11 @@ async function addCorrections() {
       if ((i[k] || '') !== c.was[k]) break;
       next[k] = c.now[k];
     }
-    if (Object.keys(c.was).some(k => next[k] !== i[k])) changed.push(next);
+    if (!Object.keys(c.was).some(k => next[k] !== i[k])) continue;
+    if (photos[c.id] && !i.thumb) next.thumb = photos[c.id].thumb; else delete photos[c.id];
+    changed.push(next);
   }
-  if (changed.length && !await commit(s => changed.forEach(i => s('items').put(i)))) return;
+  if (changed.length && !await commit(s => changed.forEach(i => { s('items').put(i); if (photos[i.id]) s('photos').put({ id: i.id, data: photos[i.id].full }); }))) return;
   lists.forEach(k => meta.set(k, '1'));
   if (changed.length && idle()) render();
 }
