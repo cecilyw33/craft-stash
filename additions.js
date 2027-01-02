@@ -21,6 +21,9 @@ const PEACHES = { ...SUGAR, name: 'Peaches & Creme', brand: 'Peaches & Creme', h
 const PALETTE = { cat: 'yarn', name: 'Palette', brand: 'Knit Picks', colorStyle: 'Solid', material: 'Wool', weight: '1 Fingering', yardage: '231', grams: '50', notes: '100% Peruvian Highland wool.', has: /palette|knit ?picks/i };
 const LOVEY = { cat: 'kits', brand: 'DMC', craft: 'Knitting', notes: 'Plush topper with a 40 g ball of DK acrylic yarn, about 153 yards. Uses US 6 (4 mm) needles.', status: 'Unopened', has: /lovey/i };
 const LILY = 'https://www.yarnspirations.com/products/lily-sugarn-cream-the-original-yarn?variant=', LILY_PIC = 'https://cdn.shopify.com/s/files/1/0711/5132/1403/products/';
+const COMFY = { name: 'Comfy Cotton Blend', brand: 'Lion Brand', colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '392', grams: '200', notes: '50% cotton, 50% polyester. Discontinued.', has: /comfy/i };
+const TRUBOO = { name: 'Truboo', colorName: 'Khaki (army green)', hex: '#7c7a55', weight: '3 DK', yardage: '241', grams: '100', notes: '100% rayon from bamboo.', link: LION + 'truboo-yarn?variant=39322447675485' };
+const GLOW = { cat: 'yarn', qty: 2, name: 'DIY Glow Chenille', brand: 'Lion Brand', colorStyle: 'Solid', material: 'Chenille', weight: '6 Super bulky', yardage: '32', grams: '50', notes: '100% polyester. Glows in the dark.', has: /glow/i };
 const sockNeedle = (us, mm) => {
   const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in', material: 'Metal' };
   return { cat: 'tools', id: 'add-circular-9in-us-' + us, name: needleName(a), group: 'Needles and hooks', crafts: ['Fiber arts'], ...a, has: new RegExp(`^(?=.*\\bus ?${us.replace('.', '\\.')}(?![\\d.]))(?=.*circular)(?=.*\\b9[ -]?in)`, 'i'), key: '' };
@@ -119,19 +122,27 @@ const ADDITIONS = {
   { ...SUGAR, id: 'add-sugar-overcast', colorName: 'Overcast', hex: '#8a8481', link: LILY + '47070369939771', pic: LILY_PIC + '10200101042.jpg' },
   { ...WOOL_FREE, id: 'add-wool-free-oceanic', colorName: 'Oceanic' },
   { cat: 'yarn', id: 'add-vel-luxe-marigold', name: 'Vel-Luxe', brand: 'Lion Brand', colorName: 'Marigold', hex: '#eca22f', colorStyle: 'Solid', material: 'Chenille', weight: '4 Worsted', yardage: '246', grams: '150', notes: '100% polyester. Discontinued.', has: /vel-?\s?lux/i, link: LION + 'vel-luxe-yarn?variant=32421680414813', pic: LION_PIC + 'products/536-158.jpg' },
-  { cat: 'yarn', id: 'add-lion-bamboo-army', name: 'Bamboo yarn', brand: 'Lion Brand', colorName: 'Army Green', hex: '#5a6141', colorStyle: 'Solid', material: 'Bamboo', notes: 'Lion Brand makes several bamboo yarns, so copy the yarn name, weight and length from the label.', has: /bamboo|truboo|coboo|nuboo/i, key: 'army' },
+  { cat: 'yarn', id: 'add-lion-bamboo-army', brand: 'Lion Brand', colorStyle: 'Solid', material: 'Bamboo', ...TRUBOO, pic: LION_PIC + 'products/SK-837-124.jpg', has: /bamboo|truboo|coboo|nuboo/i, key: '(army|khaki|green)' },
   { cat: 'yarn', id: 'add-pima-seaglass', name: 'Pima Cotton', brand: 'Lion Brand', colorName: 'Seaglass', hex: '#e4ddcf', hexes: ['#e4ddcf', '#d8ab3d', '#a8653f', '#9d9f9b'], colorStyle: 'Variegated', material: 'Cotton', weight: '4 Worsted', yardage: '157', grams: '85', notes: '100% Pima cotton.', has: /pr?ima/i, link: LION + 'lion-brand-r-pima-cotton-yarn?variant=39322442367069', pic: LION_PIC + 'products/SK-762-505.jpg' },
   { cat: 'yarn', id: 'add-hedgehog-ghost', qty: 2, name: 'Sock Yarn', brand: 'Hedgehog Fibres', colorName: 'Ghost', hex: '#dccbd1', colorStyle: 'Solid', material: 'Merino', weight: '1 Fingering', yardage: '437', grams: '100', notes: '90% superwash merino, 10% nylon. Hand dyed.', has: /hedgehog/i, link: 'https://www.woolandcompany.com/products/hedgehog-fibres-sock-ghost', pic: 'https://cdn.shopify.com/s/files/1/0527/2620/2517/files/ce9409b0f8c23710f703968015f8e184.jpg' },
   { cat: 'yarn', id: 'add-lion-cotton-white', qty: 2, name: 'Lion Cotton', brand: 'Lion Brand', colorName: 'White', hex: '#f6f5f1', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '236', grams: '142', notes: '100% cotton. Discontinued.', has: /lion.*cotton|cotton.*lion/i },
   { ...PEACHES, id: 'add-peaches-orchid', colorName: 'Orchid', hex: '#b784c4' },
   { ...PEACHES, id: 'add-peaches-spring-coral', colorName: 'Spring Coral', hex: '#f5866f' },
-  { cat: 'yarn', id: 'add-mandala-string-beats', name: 'Mandala String', brand: 'Lion Brand', colorName: 'Beats', hex: '#f07c6c', hexes: ['#f07c6c', '#efb92f', '#9fdcd3', '#6a4b9a'], colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '350', grams: '100', notes: '100% acrylic.', has: /mandala/i, link: LION + 'mandala-string-yarn?variant=41081393938525', pic: LION_PIC + 'files/SK-557-213-min.jpg' },
+  { cat: 'yarn', id: 'add-mandala-string-beats', qty: 2, name: 'Mandala String', brand: 'Lion Brand', colorName: 'Beats', hex: '#f07c6c', hexes: ['#f07c6c', '#efb92f', '#9fdcd3', '#6a4b9a'], colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '350', grams: '100', notes: '100% acrylic.', has: /mandala/i, link: LION + 'mandala-string-yarn?variant=41081393938525', pic: LION_PIC + 'files/SK-557-213-min.jpg' },
   { ...PALETTE, id: 'add-palette-hyacinth', colorName: 'Hyacinth', hex: '#a98bb8', link: 'https://www.knitpicks.com/hyacinth/p/23721' },
   { ...PALETTE, id: 'add-palette-light-pink', colorName: 'Light pink, name unknown', hex: '#f2c4cf', key: 'light pink' },
-  { cat: 'yarn', id: 'add-comfy-spring-meadow', name: 'Comfy Cotton Blend', brand: 'Lion Brand', colorName: 'Spring Meadow', hex: '#7f9f45', hexes: ['#7f9f45', '#4fb3c4', '#3f6b3a'], colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '392', grams: '200', notes: '50% cotton, 50% polyester. Discontinued.', has: /comfy/i, link: LION + 'comfy-cotton-blend-yarn?variant=32421588467805', pic: LION_PIC + 'products/comfy_cotton_blend_756_706.jpg' },
+  { cat: 'yarn', id: 'add-comfy-spring-meadow', ...COMFY, colorName: 'Spring Meadow', hex: '#7f9f45', hexes: ['#7f9f45', '#4fb3c4', '#3f6b3a'], link: LION + 'comfy-cotton-blend-yarn?variant=32421588467805', pic: LION_PIC + 'products/comfy_cotton_blend_756_706.jpg' },
   { cat: 'yarn', id: 'add-mercer-crochet', name: 'Mercer Crochet thread', brand: 'J&P Coats', material: 'Cotton', weight: '0 Lace', notes: 'Crochet cotton came in many sizes and lengths, so copy the color, size and yards from the label.', has: /mercer/i, key: '' },
   { ...LOVEY, id: 'add-lovey-monkey', name: 'Lovey Tops Monkey', key: 'monkey' },
   { ...LOVEY, id: 'add-lovey-lamb', name: 'Lovey Tops Lamb', key: 'lamb' }
+],
+'additions-2027-01-yarn-3': [
+  { cat: 'yarn', id: 'add-cotlin-kohlrabi', name: 'CotLin', brand: 'Knit Picks', colorName: 'Kohlrabi', hex: '#b9c58f', colorStyle: 'Solid', material: 'Cotton blend', weight: '3 DK', yardage: '123', grams: '50', notes: '70% Tanguis cotton, 30% linen.', has: /cotlin/i },
+  { cat: 'yarn', id: 'add-comfy-lovie-dovie', ...COMFY, colorName: 'Lovie Dovie', hex: '#e9c9b8', hexes: ['#e9c9b8', '#a85a76', '#d9a3a8'], key: 'lov(ie|ey) dov(ie|ey)', has: /comfy|dov(ie|ey)/i, link: LION + 'comfy-cotton-blend-yarn?variant=32421588729949', pic: LION_PIC + 'products/comfy-cotton-blend-756-720.jpg' },
+  { ...GLOW, id: 'add-glow-grey', colorName: 'Grey', hex: '#85827e', key: 'gr[ea]y', link: LION + 'diy-glow-chenille-yarn?variant=41081552207965', pic: LION_PIC + 'files/Sk-207-150.jpg' },
+  { ...GLOW, id: 'add-glow-green', colorName: 'Glow Worm (green)', hex: '#d3f58c', key: '(worm|green)', link: LION + 'diy-glow-chenille-yarn?variant=41081552142429', pic: LION_PIC + 'files/Sk-207-130.jpg' },
+  { ...OPAL, id: 'add-opal-wirbelwind', name: 'Wirbelwind', notes: '75% superwash wool, 25% nylon. Came in several colors, so copy the color number from the label.', has: /wirbel/i },
+  { ...SUGAR, id: 'add-sugar-blueberry', colorName: 'Blueberry', hex: '#4a7fd0', link: LILY + '47071335612731', pic: LILY_PIC + '10200101725.jpg' }
 ]
 };
 // The makers' own swatches, for glazes from the lists above. pic: the maker's photo. was: what the app first put there, replaced only if nobody has changed it.
@@ -213,6 +224,10 @@ const CORRECTIONS = {
     { id: 'add-world-festa-2', pic: YUZAWAYA + '310-02-014-001_1.jpg', was: { name: 'World Festa', colorName: '2', colorStyle: '', material: '', weight: '', yardage: '', grams: '', notes: 'World Festa is a whole range of yarns, so copy the yarn name, weight and length from the label.', link: '', hex: '', hexes: '' }, now: SWEET_2 },
     { id: 'add-sugar-white', was: { name: "Sugar'n Cream", yardage: '120', grams: '71', link: LILY + '47070195712315', qty: 2 }, now: SUGAR_WHITE },
     { id: 'add-world-free-sock', pic: YUZAWAYA + '313-53-003-002_1.jpg', was: { colorName: 'Blue and purple', name: 'World Selection Free Sock', material: 'Wool blend', yardage: '', grams: '', notes: 'Made for Yuzawaya in Japan. Several versions exist, so copy the yardage from the label.', link: '' }, now: FREE_SOCK }
+  ],
+  'yarn-details-2027-01-b': [
+    { id: 'add-lion-bamboo-army', pic: LION_PIC + 'products/SK-837-124.jpg', was: { name: 'Bamboo yarn', colorName: 'Army Green', hex: '#5a6141', weight: '', yardage: '', grams: '', notes: 'Lion Brand makes several bamboo yarns, so copy the yarn name, weight and length from the label.', link: '' }, now: TRUBOO },
+    { id: 'add-mandala-string-beats', was: { qty: 1 }, now: { qty: 2 } }
   ]
 };
 async function addCorrections() {
