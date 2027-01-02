@@ -1,6 +1,6 @@
 // Supplies to put in the stash with an update. Each one is added once, and skipped if it seems to be there already.
 // Each list has its own name, remembered on the phone once it has been added. To add more, start a new list.
-// has: words that show it is already saved (checked against the name, brand, color and link). photo: a shop page whose photo apps may use.
+// has: words that show it is already saved (checked against the name, brand, color and link). photo: a shop page whose photo apps may use. pic: the photo itself.
 const PREMIER = { cat: 'yarn', qty: 2, brand: 'Premier Yarns', colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '235', grams: '50' };
 const OPAL = { cat: 'yarn', brand: 'Opal', colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', yardage: '465', grams: '100' };
 const NAIF = { cat: 'yarn', name: 'Naif Mela', brand: 'Diana Collection', colorStyle: 'Self-striping', material: 'Cotton blend', weight: '2 Sport', yardage: '164', grams: '50', notes: '45% cotton, 42% wool, 13% nylon. Made in Italy.' };
@@ -11,6 +11,8 @@ const under = (id, name, brand, code, cone, hex, has) => ({ cat: 'glaze', kind: 
 const shop = url => ({ link: url, photo: url });
 const AMACO = 'Amaco', GOOD = 'https://goodearthclays.com/products/', KRUEGER = 'https://kruegerpottery.com/products/', STUDIO = 'https://craftonline.com.au/products/speedball-studio-plus-473ml-';
 const COTTON = { cat: 'yarn', name: 'I Love This Cotton!', brand: 'Hobby Lobby', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '180', grams: '99', notes: '100% cotton.', has: /love this/i };
+const WOOL_FREE = { ...PREMIER, qty: 1, name: 'Wool-Free Sock', notes: '93% acrylic, 7% PBT. Discontinued.', has: /wool[ -]?free/i };
+const YUZAWAYA = 'https://cdn.shopify.com/s/files/1/0649/7314/4202/files/', LION = 'https://www.lionbrand.com/products/', LION_PIC = 'https://cdn.shopify.com/s/files/1/0286/1504/9309/';
 const sockNeedle = (us, mm) => {
   const a = { needleType: 'Circular', size: `US ${us} (${mm} mm)`, needleLength: '9 in', material: 'Metal' };
   return { cat: 'tools', id: 'add-circular-9in-us-' + us, name: needleName(a), group: 'Needles and hooks', crafts: ['Fiber arts'], ...a, has: new RegExp(`^(?=.*\\bus ?${us.replace('.', '\\.')}(?![\\d.]))(?=.*circular)(?=.*\\b9[ -]?in)`, 'i'), key: '' };
@@ -35,7 +37,7 @@ const ADDITIONS = {
 ],
 'additions-2027-01-socks': [
   { cat: 'yarn', id: 'add-world-free-sock', name: 'World Selection Free Sock', brand: 'Yuzawaya', colorName: 'Blue and purple', hex: '#3f6fc4', hexes: ['#3f6fc4', '#7d4fa8'], colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', notes: 'Made for Yuzawaya in Japan. Several versions exist, so copy the yardage from the label.', has: /world selection|yuzawaya/i, key: '' },
-  { cat: 'yarn', id: 'add-viola', name: 'Viola', brand: 'Schachenmayr nomotta', colorName: 'Maybe K1039', colorStyle: 'Tweed', material: 'Acrylic', weight: '2 Sport', yardage: '159', grams: '50', notes: '75% acrylic, 18% cotton, 7% nylon. Discontinued.', has: /viola/i, key: '' },
+  { cat: 'yarn', id: 'add-viola', name: 'Viola', brand: 'Schachenmayr nomotta', colorName: 'F1039', colorStyle: 'Tweed', material: 'Acrylic', weight: '2 Sport', yardage: '159', grams: '50', notes: '75% acrylic, 18% cotton, 7% nylon. Discontinued.', has: /viola/i, key: '' },
   { cat: 'yarn', id: 'add-wool-free-berry', name: 'Wool-Free Sock Stripes', brand: 'Premier Yarns', colorName: 'Berry Stripes', colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '235', grams: '50', notes: '93% acrylic, 7% PBT. Discontinued.', has: /wool[ -]?free/i, key: 'berry' },
   { cat: 'yarn', id: 'add-kroy-55301', name: 'Kroy Socks Stripes', brand: 'Patons', colorName: '55301', colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', yardage: '166', grams: '50', notes: '75% wool, 25% nylon.', has: /kroy/i },
   { cat: 'yarn', id: 'add-wacki-saki', name: 'Wacki Saki', brand: 'Wisdom Yarns', colorName: 'Kooky Meadow', colorStyle: 'Self-striping', material: 'Wool blend', weight: '1 Fingering', yardage: '462', grams: '100', notes: '50% merino wool, 25% bamboo, 25% nylon. Discontinued.', has: /saki/i, key: 'kooky' },
@@ -90,6 +92,19 @@ const ADDITIONS = {
   sockNeedle('2', '2.75'),
   sockNeedle('2.5', '3'),
   sockNeedle('3', '3.25')
+],
+'additions-2027-01-yarn': [
+  { cat: 'yarn', id: 'add-sweet-cotton-7', name: 'World Festa Sweet Cotton', brand: 'Yuzawaya', colorName: '7', hex: '#f1e9e2', hexes: ['#f1e9e2', '#dd5670', '#7cc4b4', '#eba06c'], colorStyle: 'Self-striping', material: 'Cotton blend', weight: '3 DK', yardage: '525', grams: '200', notes: '74% cotton, 26% acrylic. Made for Yuzawaya in Japan.', has: /sweet cotton|world fi?esta/i, link: 'https://world.yuzawaya.shop/products/310-02-014-005', pic: YUZAWAYA + '310-02-014-005_1.jpg' },
+  { cat: 'yarn', id: 'add-world-festa-2', name: 'World Festa', brand: 'Yuzawaya', colorName: '2', notes: 'World Festa is a whole range of yarns, so copy the yarn name, weight and length from the label.', has: /sweet cotton|world fi?esta/i },
+  { cat: 'yarn', id: 'add-superwash-sage', name: 'LB Collection Superwash Merino', brand: 'Lion Brand', colorName: 'Sage', hex: '#4b7067', colorStyle: 'Solid', material: 'Merino', weight: '3 DK', yardage: '306', grams: '100', notes: '100% superwash merino wool. Lion Brand also calls it sport weight.', has: /superwash|lb collection/i, link: LION + 'lb-collection-superwash-merino-yarn?variant=32420946542685', pic: LION_PIC + 'products/SK-486-173-min.jpg' },
+  { cat: 'yarn', id: 'add-fluffily-001', name: 'Creative Fluffily DK', brand: 'Rico Design', colorName: '001 Cream', hex: '#f3ecdc', colorStyle: 'Solid', material: 'Cotton blend', weight: '3 DK', yardage: '459', grams: '150', notes: '40% cotton, 30% polyester, 20% acrylic, 10% wool.', has: /fluff/i, key: '(001|cream)' },
+  { cat: 'yarn', id: 'add-sugar-white', qty: 2, name: "Sugar'n Cream", brand: 'Lily', colorName: 'White', hex: '#f6f5f1', colorStyle: 'Solid', material: 'Cotton', weight: '4 Worsted', yardage: '120', grams: '71', notes: '100% cotton.', has: /sugar/i, link: 'https://www.yarnspirations.com/products/lily-sugarn-cream-the-original-yarn?variant=47070195712315', pic: 'https://cdn.shopify.com/s/files/1/0711/5132/1403/products/10200100001.jpg' },
+  { ...WOOL_FREE, id: 'add-wool-free-12', colorName: '12 Timeless', key: '12' },
+  { ...WOOL_FREE, id: 'add-wool-free-rainforest', colorName: 'Rainforest', key: 'rain ?forest' },
+  { cat: 'yarn', id: 'add-mandala-string-harmony', name: 'Mandala String', brand: 'Lion Brand', colorName: 'Harmony', hex: '#b48cc4', hexes: ['#b48cc4', '#5fd0cd', '#7f9cc0'], colorStyle: 'Self-striping', material: 'Acrylic', weight: '1 Fingering', yardage: '350', grams: '100', notes: '100% acrylic.', has: /mandala/i, link: LION + 'mandala-string-yarn?variant=41081393840221', pic: LION_PIC + 'files/Sk-557-207.jpg' },
+  { cat: 'yarn', id: 'add-real-denim-12', name: 'Real Denim', brand: 'Yuzawaya', colorName: '12 Indigo', hex: '#1f5478', colorStyle: 'Solid', material: 'Cotton', weight: '2 Sport', yardage: '454', grams: '100', notes: '100% cotton. Made for Yuzawaya in Japan.', has: /real denim/i, key: '(12|indigo)', link: 'https://world.yuzawaya.shop/en/products/spring-summeryarn-real-denim-12th-color-indigo', pic: YUZAWAYA + '1_000000137573.jpg' },
+  { cat: 'yarn', id: 'add-mignon-silver', qty: 4, name: 'Mignon', brand: 'Panami', colorName: '605 Silver', hex: '#aaa8a4', colorStyle: 'Solid', material: 'Nylon', weight: '3 DK', yardage: '55', grams: '19', notes: '100% nylon metallic tape yarn. Hook 3 to 4 mm.', has: /mignon/i, link: 'https://world.yuzawaya.shop/en/products/spring-summeryarn-mignon-silver-605-panami-panami-takagi-textile', pic: YUZAWAYA + '311-41-003-006_1.jpg' },
+  { cat: 'yarn', id: 'add-shine-iris', name: 'Shine Sport', brand: 'Knit Picks', colorName: 'Iris', hex: '#6d5fae', colorStyle: 'Solid', material: 'Cotton blend', weight: '2 Sport', yardage: '110', grams: '50', notes: '60% Pima cotton, 40% Modal.', has: /shine/i }
 ]
 };
 // The makers' own swatches, for glazes from the lists above. pic: the maker's photo. was: what the app first put there, replaced only if nobody has changed it.
@@ -165,7 +180,8 @@ async function addSwatches() {
 }
 // Details learned after a supply was added. Each is filled in once, and only where nobody has changed it.
 const CORRECTIONS = {
-  'metal-needles-2027-01': ADDITIONS['additions-2027-01-needles'].map(a => ({ id: a.id, was: { material: '', name: needleName({ ...a, material: '' }) }, now: { material: a.material, name: a.name } }))
+  'metal-needles-2027-01': ADDITIONS['additions-2027-01-needles'].map(a => ({ id: a.id, was: { material: '', name: needleName({ ...a, material: '' }) }, now: { material: a.material, name: a.name } })),
+  'viola-color-2027-01': [{ id: 'add-viola', was: { colorName: 'Maybe K1039' }, now: { colorName: 'F1039' } }]
 };
 async function addCorrections() {
   const lists = Object.keys(CORRECTIONS).filter(k => !meta.get(k)), changed = [];
@@ -189,12 +205,12 @@ async function addAdditions() {
   if (!wanted.length || !data.items.length || navigator.onLine === false) return;
   const todo = wanted.filter(a => !alreadyHave(a));
   const shops = {}, photos = {};
-  await Promise.all(todo.filter(a => a.variant || a.photo).map(async a => {
-    const maker = SWATCHES[a.id]?.pic, photo = (maker && await readMakerPhoto(maker)) || await readAdditionPhoto(a, shops);
+  await Promise.all(todo.filter(a => a.pic || a.variant || a.photo).map(async a => {
+    const maker = a.pic || SWATCHES[a.id]?.pic, photo = (maker && await readMakerPhoto(maker)) || ((a.variant || a.photo) && await readAdditionPhoto(a, shops));
     if (photo) photos[a.id] = photo;
   }));
   const fresh = todo.filter(a => !alreadyHave(a)), now = Date.now(); // look again: something may have been saved meanwhile
-  if (fresh.length && !await commit(s => fresh.forEach(({ has, key, page, variant, photo, ...a }, n) => {
+  if (fresh.length && !await commit(s => fresh.forEach(({ has, key, page, variant, photo, pic, ...a }, n) => {
     s('items').put({ qty: 1, low: false, link: '', brand: '', colorName: '', hex: '', location: '', notes: '', ...a, added: now + n, thumb: photos[a.id]?.thumb });
     if (photos[a.id]) s('photos').put({ id: a.id, data: photos[a.id].full });
   }))) return;
